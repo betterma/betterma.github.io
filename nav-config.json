@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-06",
+  "updatedAt": "2026-12-07",
   "groups": [
     {
       "id": "g-mwrzkyok-pif8k",
@@ -21,6 +21,13 @@
           "label": "提示词",
           "hint": "说明",
           "url": "https://www.zhangyixuan.space/ai_article_prompt_builder"
+        },
+        {
+          "id": "pl-10",
+          "code": "PL-10 / EDITOR",
+          "label": "公众号排版",
+          "hint": "Markdown 写稿 · 主题预览 · 一键复制",
+          "url": "md/"
         }
       ]
     },
