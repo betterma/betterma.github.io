@@ -2,187 +2,174 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI文章改写提示词生成器</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI文章改写提示词生成器 2.0</title>
 <style>
-:root{--bg:#f5f6f8;--panel:#fff;--text:#20242b;--muted:#737b87;--line:#e5e8ed;--accent:#2563eb;--accent-dark:#1d4ed8;--soft:#eff5ff;--green:#16845b}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
-.wrap{max-width:1100px;margin:0 auto;padding:36px 22px 56px}
-header{margin-bottom:24px}
-.eyebrow{font-size:12px;letter-spacing:.08em;color:var(--accent);font-weight:700}
-h1{font-size:28px;line-height:1.25;margin:8px 0}
-.sub{color:var(--muted);margin:8px 0 0}
-.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:18px;align-items:start}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 4px 18px #17203308}
-.panel-head{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}
-h2{font-size:16px;margin:0}
-.hint{font-size:12px;color:var(--muted)}
-textarea{display:block;width:100%;min-height:460px;resize:vertical;border:1px solid var(--line);border-radius:11px;padding:14px;font:14px/1.75 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;color:var(--text);outline:none;background:#fff}
-textarea:focus{border-color:#8bb2ff;box-shadow:0 0 0 3px #2563eb12}
-.stats{display:flex;gap:16px;color:var(--muted);font-size:12px;margin-top:9px}
-.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-button{border:0;border-radius:10px;padding:11px 16px;font-weight:650;font-size:14px;cursor:pointer}
-.primary{background:var(--accent);color:white;flex:1}
-.primary:hover{background:var(--accent-dark)}
-.secondary{background:#f0f2f5;color:#394150}
-.secondary:hover{background:#e7eaf0}
-.status{font-size:12px;color:var(--green);min-height:20px;margin-top:8px}
-.preview{white-space:pre-wrap;overflow-wrap:anywhere;background:#fafbfc;border:1px solid var(--line);border-radius:11px;padding:14px;min-height:460px;max-height:620px;overflow:auto;font:12px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;color:#394150}
-.tip{margin-top:16px;padding:13px 14px;border-radius:10px;background:var(--soft);color:#385477;font-size:13px}
-.footer{margin-top:18px;color:var(--muted);font-size:12px;text-align:center}
-@media(max-width:800px){.layout{grid-template-columns:1fr}.wrap{padding:24px 14px 40px}h1{font-size:24px}textarea,.preview{min-height:330px}}
+:root{--bg:#f4f6f9;--panel:#fff;--ink:#202631;--muted:#77808e;--line:#e4e8ef;--blue:#2864dc;--blue2:#edf3ff;--green:#16845b;--greenbg:#eaf7f0;--amber:#98620a;--amberbg:#fff6df;--red:#b42318;--redbg:#fff0ee}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1180px;margin:auto;padding:30px 22px 50px}header{margin-bottom:22px}.tag{font-size:11px;letter-spacing:.12em;color:var(--blue);font-weight:800}h1{font-size:27px;line-height:1.3;margin:7px 0}.sub{margin:0;color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(340px,.95fr);gap:18px;align-items:start}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:19px;box-shadow:0 5px 20px #1c2b4508}.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}h2{font-size:16px;margin:0}.small{font-size:12px;color:var(--muted)}
+textarea{width:100%;min-height:490px;resize:vertical;border:1px solid var(--line);border-radius:11px;padding:14px;outline:none;font:13px/1.75 ui-monospace,SFMono-Regular,Consolas,monospace;color:#303846}textarea:focus{border-color:#8bb2ff;box-shadow:0 0 0 3px #2864dc12}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.stat{background:#f3f5f8;border-radius:8px;padding:6px 10px;font-size:12px;color:#505a68}.stat strong{color:var(--ink)}
+.statusbox{border-radius:10px;padding:11px 12px;font-size:13px;margin:12px 0}.ok{background:var(--greenbg);color:var(--green)}.warn{background:var(--amberbg);color:var(--amber)}.bad{background:var(--redbg);color:var(--red)}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}button{border:0;border-radius:10px;padding:11px 15px;font-size:14px;font-weight:700;cursor:pointer}.primary{background:var(--blue);color:#fff;flex:1}.primary:hover{background:#1e50b5}.secondary{background:#eef1f5;color:#394352}.secondary:hover{background:#e4e8ee}
+.list{display:flex;flex-direction:column;gap:8px;max-height:280px;overflow:auto}.image-item{border:1px solid var(--line);border-radius:10px;padding:10px 11px;font-size:12px;min-width:0}.image-top{display:flex;justify-content:space-between;gap:10px;margin-bottom:4px}.image-title{font-weight:700;overflow-wrap:anywhere}.image-url{color:#586579;overflow-wrap:anywhere;word-break:break-all}.image-pos{color:var(--muted);white-space:nowrap}
+.preview{white-space:pre-wrap;overflow-wrap:anywhere;background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:13px;min-height:490px;max-height:650px;overflow:auto;font:12px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;color:#3c4654}
+.note{font-size:12px;color:var(--muted);margin-top:12px}.footer{text-align:center;color:var(--muted);font-size:12px;margin-top:18px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.wrap{padding:22px 13px 38px}h1{font-size:23px}textarea,.preview{min-height:340px}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
-  <div class="eyebrow">WRITING WORKFLOW · PROMPT BUILDER</div>
-  <h1>AI文章改写提示词生成器</h1>
-  <p class="sub">粘贴原文，一键组合固定规则与文章内容，直接发送给 AI。</p>
+<div class="tag">PROMPT BUILDER · VERSION 2.0</div>
+<h1>AI文章改写提示词生成器</h1>
+<p class="sub">这次把图片当作不可移动的锚点：网页先识别、列清单，再把图片保护规则和原文一起复制给 AI。</p>
 </header>
+<div class="grid">
+<section class="panel">
+<div class="head"><h2>01 / 粘贴文章原文</h2><span class="small">支持 Markdown</span></div>
+<textarea id="source" spellcheck="false" placeholder="将文章原文完整粘贴到这里。请尽量使用包含真实 Markdown 图片代码的原文，例如：
+![图片标题](https://example.com/photo.jpg \"\")
 
-<div class="layout">
-  <section class="panel">
-    <div class="panel-head">
-      <h2>01 / 输入文章原文</h2>
-      <span class="hint">支持 Markdown 图片代码</span>
-    </div>
-    <textarea id="source" placeholder="请将需要改写的文章完整粘贴到这里……
-
-可以包含：
-- 正文和小标题
-- Markdown 图片代码
-- “继续阅读”等特殊文字
-- 引用、链接和其他格式"></textarea>
-    <div class="stats">
-      <span id="charCount">0 字符</span>
-      <span id="lineCount">0 行</span>
-    </div>
-    <div class="actions">
-      <button class="primary" id="copyBtn">复制完整提示词</button>
-      <button class="secondary" id="previewBtn">更新预览</button>
-      <button class="secondary" id="clearBtn">清空</button>
-    </div>
-    <div class="status" id="status" aria-live="polite"></div>
-    <div class="tip">提示：复制后直接粘贴到 ChatGPT、Kimi 等 AI 对话框即可。原文不会上传到任何服务器，全部在当前浏览器本地处理。</div>
-  </section>
-
-  <section class="panel">
-    <div class="panel-head">
-      <h2>02 / 完整提示词预览</h2>
-      <span class="hint">规则 + 原文</span>
-    </div>
-    <div class="preview" id="preview">在左侧粘贴文章后，这里会显示最终要复制的完整提示词。</div>
-  </section>
+如果粘贴来源把图片转换成了普通文字或彻底丢失，网页无法凭空恢复图片，会在下方提醒。"></textarea>
+<div class="stats">
+<span class="stat">字符 <strong id="chars">0</strong></span>
+<span class="stat">行数 <strong id="lines">0</strong></span>
+<span class="stat">识别图片 <strong id="count">0</strong></span>
+<span class="stat">继续阅读 <strong id="continue">未发现</strong></span>
 </div>
-<div class="footer">本地运行 · 不保存文章 · 不依赖第三方排版服务</div>
+<div id="alert" class="statusbox warn">请先粘贴文章。网页会自动扫描图片代码。</div>
+<div class="head"><h2>图片清单</h2><span class="small">按原文出现顺序</span></div>
+<div id="imageList" class="list"><div class="small">尚未识别到图片。</div></div>
+<div class="actions">
+<button class="primary" id="copy">复制完整提示词</button>
+<button class="secondary" id="clear">清空原文</button>
 </div>
-
+<div id="feedback" class="note" aria-live="polite"></div>
+<p class="note">隐私说明：所有识别和组合都在当前浏览器本地完成，不会上传或保存你的文章。</p>
+</section>
+<section class="panel">
+<div class="head"><h2>02 / 最终提示词预览</h2><span class="small">固定规则 + 图片清单 + 原文</span></div>
+<div class="preview" id="preview">粘贴原文后，这里会显示完整提示词。</div>
+</section>
+</div>
+<div class="footer">本地网页工具 · 不依赖第三方服务</div>
+</div>
 <script>
-const rules = `你是一名资深中文内容编辑。请按照以下标准，对我提供的文章进行改写、扩写和整理，最终输出一篇可直接用于微信公众号发布的 Markdown 文章。
+const $ = id => document.getElementById(id);
+const source = $('source');
+let foundImages = [];
+let malformedEscapes = 0;
 
-【处理标准】
+function scanImages(text){
+  const results=[];
+  // 标准 Markdown 图片：![alt](URL "title")。URL 支持常见 http(s) 地址。
+  const standard=/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)(?:\s+"([^"]*)")?\)/g;
+  let m;
+  while((m=standard.exec(text))!==null){
+    results.push({index:m.index,end:standard.lastIndex,alt:m[1],url:m[2],title:m[3]??'',raw:m[0],syntax:'standard'});
+  }
+  // 容错识别被复制流程转义的 Markdown：![alt]\(URL "title"\)
+  const escaped=/!\[([^\]]*)\]\\\((https?:\/\/[^\s)]+)(?:\s+"([^"]*)")?\\\)/g;
+  while((m=escaped.exec(text))!==null){
+    if(!results.some(x=>x.index===m.index)){
+      results.push({index:m.index,end:escaped.lastIndex,alt:m[1],url:m[2],title:m[3]??'',raw:m[0],syntax:'escaped'});
+    }
+  }
+  results.sort((a,b)=>a.index-b.index);
+  return results;
+}
+function buildInventory(){
+  return foundImages.map((im,i)=>{
+    const before=source.value.slice(0,im.index);
+    const line=before.split(/\r\n|\r|\n/).length;
+    return `${i+1}. 第${line}行附近｜图片标题（alt）：${im.alt || '（空）'}｜URL：${im.url}｜原始语法：${im.syntax==='standard'?'标准 Markdown':'被反斜杠转义的 Markdown'}`;
+  }).join('\n');
+}
+function prompt(){
+  const raw=source.value;
+  const inventory=buildInventory();
+  const hasImages=foundImages.length>0;
+  return `你是一名资深中文内容编辑。请按照以下标准，对我提供的文章进行完整改写、扩写和 Markdown 整理，最终输出可直接用于微信公众号发布的文章。
 
-1. 全文改写扩写
-- 对文章原文进行完整改写，不照搬原句，避免只做同义词替换。
-- 可以调整句式、表达顺序，也可以在不改变事实和核心意思的前提下，适当调整段落衔接与叙述节奏。
-- 保持原文相近的叙述风格、主题方向和情绪基调。
-- 补充必要的背景说明、细节和过渡，让文章读起来更自然、连贯、具体。
-- 不得删减原文的主要内容、重要事实、人物关系、关键事件或核心观点。
-- 不要为了扩写而堆砌空话，不要写成套路化营销号文章；避免明显的 AI 腔、机械总结和重复表达。
-- 不得擅自编造事实、数据、引语或来源。原文中存疑的信息应保持审慎表述，不要擅自升级为确定事实。
+【一、正文改写】
+1. 对全文进行实质性改写，不照搬原句，也不要只做同义词替换。
+2. 可以调整句式和表达，但必须保留原文的主要内容、重要事实、人物关系、关键事件和核心观点。
+3. 保持原文相近的叙述风格、主题方向和情绪基调；补充必要衔接和细节，使文章自然、具体、连贯。
+4. 不要堆砌空话，不要写成套路化营销号文章，避免明显 AI 腔、机械总结和重复表达。
+5. 不得编造事实、数据、引语或来源；存疑内容必须审慎表述。
+6. 原有小标题、段落层次和叙事脉络尽量保留。正文可润色、扩写，但不要删减主要内容。
 
-2. 完整保留图片（最高优先级）
-- 原文中出现的所有 Markdown 图片代码都必须完整保留，逐张核对，不得遗漏。
-- 图片的原始 URL、图片标题、图片数量和排列顺序必须保持不变，不得替换图片，不得自行搜索或生成新图片。
-- 所有图片统一输出为以下格式：
-  ![图片标题](原始URL "")
-- 只允许按上述要求统一图片语法格式；不得修改图片标题或 URL。
-- 不得把图片代码改成普通超链接、文字说明或占位符。
-- 不得因为调整段落、扩写文章而删除图片。
+【二、图片是不可移动的固定锚点（最高优先级）】
+${hasImages ? `本次原文共识别到 ${foundImages.length} 张图片。下面的图片清单是核对依据，必须逐张保留：\n${inventory}` : `网页没有识别到标准 Markdown 图片代码。请不要声称已经保留图片。如果原文实际有图片但未显示为 Markdown 图片代码，请明确提醒我重新粘贴包含图片源码的原文。`}
+1. 图片必须逐张保留，数量必须与上方清单完全一致；不得遗漏、增加、替换或自行搜索图片。
+2. 每张图片的 alt 标题和 URL 必须与清单逐字一致，不得改字、改链接、截断或重新编码 URL。
+3. 所有图片统一输出为格式：![图片标题](原始URL "")
+4. 图片在原文中的先后顺序必须完全不变。
+5. 图片的位置是固定锚点：只允许改写图片之间的正文，不得把图片移动到其他段落、其他事件或文末。每张图片仍须位于原文相同的前后文位置，也就是保持图片前后的内容区块关系不变。
+6. 不得将图片代码改成普通链接、文字说明、占位符或 HTML 图片标签。
+7. 不得因为扩写、调整段落或重组叙述而移动图片。若确实无法判断某张图片对应哪段文字，宁可保留原位置，也不要猜测。
+8. 图片代码应单独成行，图片前后保留适当空行。
 
-3. 图片位置
-- 图片可以随文章表达需要进行适当调整，但必须保持图片与原文对应内容的相对位置关系。
-- 不得把图片集中挪到文末，不得打乱图片之间的先后顺序。
-- 图片应放在与其对应的段落附近；如果原文图片位于某一事件或人物描述之后，改写后仍应放在对应内容之后。
-- 图片前后原有的正文关系应尽量保留，确保读者能理解图片与文字的对应关系。
+【三、格式与特殊内容】
+1. 适量加粗人物、关键事件、重要观点和有感染力的情绪表达，不要整段加粗或满屏粗体。
+2. 原文中的“继续阅读”必须原样保留，保持其在文章中的位置，不得删除、改写或挪到无关位置。
+3. 原文中的链接、引用、特殊文字和有意义的格式尽量保留。
+4. 直接输出完整文章，不要解释修改思路，不要输出执行过程或自我评价。
 
-4. 适量加粗
-- 适当加粗人物名称、关键事件、重要观点和有感染力的情绪表达。
-- 加粗应有重点、有节制，不要整段加粗，也不要满屏粗体。
-- 不要为了排版而随意加粗普通词语。
+【四、输出前强制自检】
+请在内部逐项核对后再输出：
+- 图片数量：输出必须为 ${foundImages.length} 张，与清单一致。
+- 图片 URL：逐张与清单对照，完全一致。
+- 图片 alt 标题：逐张与清单对照，完全一致。
+- 图片顺序：与清单一致。
+- 图片位置：每张图仍处于原文对应的前后文区块，不得移位。
+- “继续阅读”：若原文存在，输出中必须原样存在。
+- 正文：主要事实、事件、人物关系和观点没有遗漏。
+不要在文章末尾附加自检报告；直接给我完整文章。
 
-5. 保留文章结构
-- 原有小标题、段落层次和整体叙事脉络尽量保留。
-- 可以优化段落衔接和局部顺序，但不能破坏文章原本的逻辑。
-- 使用清晰、自然的 Markdown 标题层级和段落排版。
-
-6. 保留指定文字
-- 原文中的“继续阅读”必须原样保留，不得删除、改写、替换或移动到不相关的位置。
-- 原文中的其他特殊文字、链接、引用和有意义的格式也应尽量保留。
-
-【输出要求】
-- 直接输出改写完成后的完整文章，不要先解释修改思路，不要输出执行过程或自我评价。
-- 使用 Markdown 格式。
-- 不要省略文章开头、结尾或任何主要段落。
-- 输出前请自行核对：图片数量、URL、标题、顺序及相对位置是否完整；“继续阅读”是否原样保留；文章主要内容是否全部覆盖。
-- 如果原文包含图片，必须逐张保留图片代码，不得用“图片略”“此处配图”等文字代替。
-
-下面是需要处理的文章原文：`;
-
-const source = document.getElementById('source');
-const preview = document.getElementById('preview');
-const status = document.getElementById('status');
-const charCount = document.getElementById('charCount');
-const lineCount = document.getElementById('lineCount');
-
-function buildPrompt(){
-  const text = source.value.trim();
-  return rules + (text ? "\n\n" + text : "\n\n【请在此处粘贴文章原文】");
+【需要处理的文章原文开始】
+${raw}
+【需要处理的文章原文结束】`;
 }
 function update(){
-  const value = source.value;
-  charCount.textContent = value.length.toLocaleString('zh-CN') + ' 字符';
-  lineCount.textContent = (value ? value.split(/\r\n|\r|\n/).length : 0) + ' 行';
-  preview.textContent = buildPrompt();
-  status.textContent = '';
+  const text=source.value;
+  foundImages=scanImages(text);
+  $('chars').textContent=text.length.toLocaleString('zh-CN');
+  $('lines').textContent=text ? text.split(/\r\n|\r|\n/).length.toLocaleString('zh-CN') : '0';
+  $('count').textContent=foundImages.length;
+  $('continue').textContent=text.includes('继续阅读')?'已发现':'未发现';
+  const list=$('imageList'); list.innerHTML='';
+  foundImages.forEach((im,i)=>{
+    const row=document.createElement('div'); row.className='image-item';
+    const top=document.createElement('div'); top.className='image-top';
+    const title=document.createElement('span'); title.className='image-title'; title.textContent=`图片 ${i+1} · ${im.alt || '无标题'}`;
+    const pos=document.createElement('span'); pos.className='image-pos'; pos.textContent=`第${text.slice(0,im.index).split(/\r\n|\r|\n/).length}行附近`;
+    const url=document.createElement('div'); url.className='image-url'; url.textContent=im.url;
+    top.append(title,pos);row.append(top,url);list.append(row);
+  });
+  if(!foundImages.length) list.innerHTML='<div class="small">尚未识别到图片。请确认粘贴内容中包含形如 ![标题](https://...) 的图片源码，而不只是图片标题或图片预览。</div>';
+  const escaped=(text.match(/!\[[^\]]*\]\\\(/g)||[]).length;
+  let cls='warn',msg='尚未识别到图片代码。若原文应该有图片，请检查复制来源是否把图片转换成了普通文字。';
+  if(foundImages.length){cls='ok';msg=`已识别 ${foundImages.length} 张图片，已生成逐张核对清单。图片顺序和原文位置将作为固定锚点写入提示词。`;}
+  if(escaped){cls='warn';msg+=` 另外检测到疑似被反斜杠转义的图片语法（${escaped}处），请留意原始粘贴内容。`;}
+  if(!text.trim()){cls='warn';msg='请先粘贴文章。网页会自动扫描图片代码。'}
+  $('alert').className='statusbox '+cls;$('alert').textContent=msg;
+  $('preview').textContent=text.trim()?prompt():'粘贴原文后，这里会显示完整提示词。';
+  $('feedback').textContent='';
 }
-source.addEventListener('input', update);
-document.getElementById('previewBtn').addEventListener('click', () => {
-  update();
-  status.textContent = '预览已更新。';
-});
-document.getElementById('clearBtn').addEventListener('click', () => {
-  if(!source.value) return;
-  if(confirm('确定清空当前文章原文吗？')){
-    source.value = '';
-    update();
-    source.focus();
+source.addEventListener('input',update);
+$('copy').addEventListener('click',async()=>{
+  if(!source.value.trim()){ $('feedback').textContent='请先粘贴文章原文。';source.focus();return; }
+  const value=prompt();
+  try{await navigator.clipboard.writeText(value);$('feedback').textContent=`已复制完整提示词。当前识别到 ${foundImages.length} 张图片；请确认图片清单数量与原文一致。`;}
+  catch(e){
+    const t=document.createElement('textarea');t.value=value;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();
+    const ok=document.execCommand('copy');t.remove();$('feedback').textContent=ok?'已复制完整提示词。':'自动复制失败，请手动选中右侧预览内容复制。';
   }
 });
-document.getElementById('copyBtn').addEventListener('click', async () => {
-  const text = buildPrompt();
-  if(!source.value.trim()){
-    status.textContent = '请先粘贴文章原文，再复制完整提示词。';
-    source.focus();
-    return;
-  }
-  try{
-    await navigator.clipboard.writeText(text);
-    status.textContent = '已复制完整提示词（固定规则 + 文章原文），可以直接粘贴到 AI 对话框。';
-  }catch(e){
-    const temp = document.createElement('textarea');
-    temp.value = text;
-    temp.style.position = 'fixed';
-    temp.style.opacity = '0';
-    document.body.appendChild(temp);
-    temp.select();
-    const ok = document.execCommand('copy');
-    temp.remove();
-    status.textContent = ok ? '已复制完整提示词，可以直接粘贴到 AI 对话框。' : '浏览器未能自动复制，请选中右侧预览内容后手动复制。';
-  }
-});
+$('clear').addEventListener('click',()=>{if(source.value&&confirm('确定清空当前文章吗？')){source.value='';update();source.focus();}});
 update();
 </script>
 </body>
