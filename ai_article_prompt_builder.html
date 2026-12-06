@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI文章改写提示词生成器</title>
+<style>
+:root{--bg:#f5f6f8;--panel:#fff;--text:#20242b;--muted:#737b87;--line:#e5e8ed;--accent:#2563eb;--accent-dark:#1d4ed8;--soft:#eff5ff;--green:#16845b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:36px 22px 56px}
+header{margin-bottom:24px}
+.eyebrow{font-size:12px;letter-spacing:.08em;color:var(--accent);font-weight:700}
+h1{font-size:28px;line-height:1.25;margin:8px 0}
+.sub{color:var(--muted);margin:8px 0 0}
+.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:18px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 4px 18px #17203308}
+.panel-head{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}
+h2{font-size:16px;margin:0}
+.hint{font-size:12px;color:var(--muted)}
+textarea{display:block;width:100%;min-height:460px;resize:vertical;border:1px solid var(--line);border-radius:11px;padding:14px;font:14px/1.75 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;color:var(--text);outline:none;background:#fff}
+textarea:focus{border-color:#8bb2ff;box-shadow:0 0 0 3px #2563eb12}
+.stats{display:flex;gap:16px;color:var(--muted);font-size:12px;margin-top:9px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+button{border:0;border-radius:10px;padding:11px 16px;font-weight:650;font-size:14px;cursor:pointer}
+.primary{background:var(--accent);color:white;flex:1}
+.primary:hover{background:var(--accent-dark)}
+.secondary{background:#f0f2f5;color:#394150}
+.secondary:hover{background:#e7eaf0}
+.status{font-size:12px;color:var(--green);min-height:20px;margin-top:8px}
+.preview{white-space:pre-wrap;overflow-wrap:anywhere;background:#fafbfc;border:1px solid var(--line);border-radius:11px;padding:14px;min-height:460px;max-height:620px;overflow:auto;font:12px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;color:#394150}
+.tip{margin-top:16px;padding:13px 14px;border-radius:10px;background:var(--soft);color:#385477;font-size:13px}
+.footer{margin-top:18px;color:var(--muted);font-size:12px;text-align:center}
+@media(max-width:800px){.layout{grid-template-columns:1fr}.wrap{padding:24px 14px 40px}h1{font-size:24px}textarea,.preview{min-height:330px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">WRITING WORKFLOW · PROMPT BUILDER</div>
+  <h1>AI文章改写提示词生成器</h1>
+  <p class="sub">粘贴原文，一键组合固定规则与文章内容，直接发送给 AI。</p>
+</header>
+
+<div class="layout">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>01 / 输入文章原文</h2>
+      <span class="hint">支持 Markdown 图片代码</span>
+    </div>
+    <textarea id="source" placeholder="请将需要改写的文章完整粘贴到这里……
+
+可以包含：
+- 正文和小标题
+- Markdown 图片代码
+- “继续阅读”等特殊文字
+- 引用、链接和其他格式"></textarea>
+    <div class="stats">
+      <span id="charCount">0 字符</span>
+      <span id="lineCount">0 行</span>
+    </div>
+    <div class="actions">
+      <button class="primary" id="copyBtn">复制完整提示词</button>
+      <button class="secondary" id="previewBtn">更新预览</button>
+      <button class="secondary" id="clearBtn">清空</button>
+    </div>
+    <div class="status" id="status" aria-live="polite"></div>
+    <div class="tip">提示：复制后直接粘贴到 ChatGPT、Kimi 等 AI 对话框即可。原文不会上传到任何服务器，全部在当前浏览器本地处理。</div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>02 / 完整提示词预览</h2>
+      <span class="hint">规则 + 原文</span>
+    </div>
+    <div class="preview" id="preview">在左侧粘贴文章后，这里会显示最终要复制的完整提示词。</div>
+  </section>
+</div>
+<div class="footer">本地运行 · 不保存文章 · 不依赖第三方排版服务</div>
+</div>
+
+<script>
+const rules = `你是一名资深中文内容编辑。请按照以下标准，对我提供的文章进行改写、扩写和整理，最终输出一篇可直接用于微信公众号发布的 Markdown 文章。
+
+【处理标准】
+
+1. 全文改写扩写
+- 对文章原文进行完整改写，不照搬原句，避免只做同义词替换。
+- 可以调整句式、表达顺序，也可以在不改变事实和核心意思的前提下，适当调整段落衔接与叙述节奏。
+- 保持原文相近的叙述风格、主题方向和情绪基调。
+- 补充必要的背景说明、细节和过渡，让文章读起来更自然、连贯、具体。
+- 不得删减原文的主要内容、重要事实、人物关系、关键事件或核心观点。
+- 不要为了扩写而堆砌空话，不要写成套路化营销号文章；避免明显的 AI 腔、机械总结和重复表达。
+- 不得擅自编造事实、数据、引语或来源。原文中存疑的信息应保持审慎表述，不要擅自升级为确定事实。
+
+2. 完整保留图片（最高优先级）
+- 原文中出现的所有 Markdown 图片代码都必须完整保留，逐张核对，不得遗漏。
+- 图片的原始 URL、图片标题、图片数量和排列顺序必须保持不变，不得替换图片，不得自行搜索或生成新图片。
+- 所有图片统一输出为以下格式：
+  ![图片标题](原始URL "")
+- 只允许按上述要求统一图片语法格式；不得修改图片标题或 URL。
+- 不得把图片代码改成普通超链接、文字说明或占位符。
+- 不得因为调整段落、扩写文章而删除图片。
+
+3. 图片位置
+- 图片可以随文章表达需要进行适当调整，但必须保持图片与原文对应内容的相对位置关系。
+- 不得把图片集中挪到文末，不得打乱图片之间的先后顺序。
+- 图片应放在与其对应的段落附近；如果原文图片位于某一事件或人物描述之后，改写后仍应放在对应内容之后。
+- 图片前后原有的正文关系应尽量保留，确保读者能理解图片与文字的对应关系。
+
+4. 适量加粗
+- 适当加粗人物名称、关键事件、重要观点和有感染力的情绪表达。
+- 加粗应有重点、有节制，不要整段加粗，也不要满屏粗体。
+- 不要为了排版而随意加粗普通词语。
+
+5. 保留文章结构
+- 原有小标题、段落层次和整体叙事脉络尽量保留。
+- 可以优化段落衔接和局部顺序，但不能破坏文章原本的逻辑。
+- 使用清晰、自然的 Markdown 标题层级和段落排版。
+
+6. 保留指定文字
+- 原文中的“继续阅读”必须原样保留，不得删除、改写、替换或移动到不相关的位置。
+- 原文中的其他特殊文字、链接、引用和有意义的格式也应尽量保留。
+
+【输出要求】
+- 直接输出改写完成后的完整文章，不要先解释修改思路，不要输出执行过程或自我评价。
+- 使用 Markdown 格式。
+- 不要省略文章开头、结尾或任何主要段落。
+- 输出前请自行核对：图片数量、URL、标题、顺序及相对位置是否完整；“继续阅读”是否原样保留；文章主要内容是否全部覆盖。
+- 如果原文包含图片，必须逐张保留图片代码，不得用“图片略”“此处配图”等文字代替。
+
+下面是需要处理的文章原文：`;
+
+const source = document.getElementById('source');
+const preview = document.getElementById('preview');
+const status = document.getElementById('status');
+const charCount = document.getElementById('charCount');
+const lineCount = document.getElementById('lineCount');
+
+function buildPrompt(){
+  const text = source.value.trim();
+  return rules + (text ? "\n\n" + text : "\n\n【请在此处粘贴文章原文】");
+}
+function update(){
+  const value = source.value;
+  charCount.textContent = value.length.toLocaleString('zh-CN') + ' 字符';
+  lineCount.textContent = (value ? value.split(/\r\n|\r|\n/).length : 0) + ' 行';
+  preview.textContent = buildPrompt();
+  status.textContent = '';
+}
+source.addEventListener('input', update);
+document.getElementById('previewBtn').addEventListener('click', () => {
+  update();
+  status.textContent = '预览已更新。';
+});
+document.getElementById('clearBtn').addEventListener('click', () => {
+  if(!source.value) return;
+  if(confirm('确定清空当前文章原文吗？')){
+    source.value = '';
+    update();
+    source.focus();
+  }
+});
+document.getElementById('copyBtn').addEventListener('click', async () => {
+  const text = buildPrompt();
+  if(!source.value.trim()){
+    status.textContent = '请先粘贴文章原文，再复制完整提示词。';
+    source.focus();
+    return;
+  }
+  try{
+    await navigator.clipboard.writeText(text);
+    status.textContent = '已复制完整提示词（固定规则 + 文章原文），可以直接粘贴到 AI 对话框。';
+  }catch(e){
+    const temp = document.createElement('textarea');
+    temp.value = text;
+    temp.style.position = 'fixed';
+    temp.style.opacity = '0';
+    document.body.appendChild(temp);
+    temp.select();
+    const ok = document.execCommand('copy');
+    temp.remove();
+    status.textContent = ok ? '已复制完整提示词，可以直接粘贴到 AI 对话框。' : '浏览器未能自动复制，请选中右侧预览内容后手动复制。';
+  }
+});
+update();
+</script>
+</body>
+</html>
