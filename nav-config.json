@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-23",
+  "updatedAt": "2026-12-06",
   "groups": [
     {
       "id": "g-mwrzkyok-pif8k",
@@ -14,6 +14,13 @@
           "label": "公众号",
           "hint": "说明",
           "url": "https://mp.weixin.qq.com/"
+        },
+        {
+          "id": "pl-mxbdmenb-aunjd",
+          "code": "ai_article_prompt_builder",
+          "label": "提示词",
+          "hint": "说明",
+          "url": "https://www.zhangyixuan.space/ai_article_prompt_builder"
         }
       ]
     },
