@@ -72,6 +72,16 @@
   .adv textarea { resize: vertical; }
   .adv .btn { margin-top: 11px; }
 
+  .envtip { margin-top: 13px; background: var(--warn-soft); border: 1px solid #f0d9a8; border-radius: 8px; padding: 10px 13px; font-size: 12.5px; color: #7a5514; line-height: 1.75; }
+  .envtip code { font: 12px var(--mono); background: #fff; padding: 1px 4px; border-radius: 4px; }
+  .diag { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-alt); padding: 11px 13px; font-size: 12px; }
+  .diag h3 { font-size: 12px; font-weight: 650; margin-bottom: 8px; color: var(--ink-2); }
+  .diag dl { display: grid; grid-template-columns: 92px 1fr; gap: 4px 10px; }
+  .diag dt { color: var(--muted); }
+  .diag dd { font-family: var(--mono); word-break: break-all; color: var(--ink-2); }
+  .diag dd.hi { color: var(--accent); }
+  .diag dd.bad { color: var(--danger); }
+
   .opts { display: flex; flex-wrap: wrap; gap: 10px 22px; }
   .opts label { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
   .opts input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; }
@@ -148,10 +158,13 @@
          data-placeholder="在这里按 Ctrl+V 粘贴网页上复制的图文内容，或把 .html 文件拖进来…"></div>
     <div class="row">
       <button class="btn" id="btnReadClip">读取剪贴板</button>
+      <button class="btn ghost" id="btnCopyUrl">复制本页网址</button>
       <button class="btn ghost" id="btnDemo">载入示例</button>
       <button class="btn ghost" id="btnClear">清空</button>
       <label class="filebtn">选择 .html 文件<input type="file" id="fileInput" accept=".html,.htm,text/html"></label>
     </div>
+    <p class="envtip" id="envTip" hidden>这次粘贴没有拿到 <code>text/html</code>（富文本），所以只能按纯文本处理。常见原因：在应用内的预览面板、聊天窗口或某些编辑器里复制，或源页面本身只提供纯文本。请用 Chrome / Edge 打开本页再粘贴（可点「复制本页网址」把地址粘过去），或改用「读取剪贴板」、粘贴 HTML 源码、拖入 .html 文件。</p>
+    <div class="diag" id="diag" hidden></div>
     <details class="adv">
       <summary>高级：填写来源网址 / 直接粘贴 HTML 源码</summary>
       <label>来源网页地址（图片是相对路径时用来补全，例如 https://example.com/news/123）</label>
@@ -205,7 +218,8 @@
       <li>本页读 <code>text/html</code>，能识别 <code>data-src</code>、<code>data-original</code>、懒加载属性、<code>srcset</code>（自动挑最大尺寸）、<code>&lt;picture&gt;</code>，并过滤 1×1 占位图。相对路径的图片地址，在「高级」里填上来源网址即可补全。</li>
       <li>检查下方预览和图片清单，确认图片都在，然后点 <strong>复制 Markdown</strong>，粘到「公众号排版」工具里。编辑器会把 <code>![](https://…)</code> 里的图片交给已配置的图床转存；没配图床则保留原外链。</li>
       <li>图片仍是<strong>外链</strong>：部分网站有防盗链，预览里可能不显示，但地址是有效的。正式发公众号前建议配好图床，让图片转存到自己的存储。</li>
-      <li>本页是纯静态页面，不上传、不保存任何内容，全部转换都在浏览器里完成；也没有外部脚本或字体依赖。</li>
+      <li>粘贴后会出现「本次粘贴诊断」：若 <code>text/html</code> 为空，说明当前环境没把富文本交给网页（应用内预览面板很常见），请点「复制本页网址」改用 Chrome / Edge 打开，或改走 HTML 源码 / .html 文件。纯文本里若带图片链接，页面也会尽量提取成 <code>![](…)</code>。</li>
+      <li>本页是纯静态页面，不上传、不保存任何内容，全部转换都在浏览器里完成；也没有外部脚本或字体依赖。在本页任意位置 Ctrl+V 都会重新转换，只有「来源网址」和「HTML 源码」两个输入框保留原生粘贴。</li>
     </ol>
   </section>
 </main>
@@ -545,10 +559,94 @@
     toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2800);
   }
   function looksLikeHtml(s) { return /<[a-z][\s\S]*>/i.test(s); }
+  // Some environments only expose text/plain. Rescue bare image URLs found in it.
+  function looksLikeImageUrl(u) {
+    return /\.(jpe?g|png|gif|webp|bmp|svg)(\?|#|$)/i.test(u) ||
+      /(wx_fmt=|qpic\.cn|mmbiz|upyun|aliyuncs|myqcloud|image\.|img\d*\.)/i.test(u);
+  }
   function plainToHtml(s) {
-    return String(s).split(/\n\s*\n/).map(function (p) {
-      return '<p>' + p.split('\n').map(function (l) { return esc(l); }).join('<br>') + '</p>';
+    return String(s).split(/\n\s*\n/).map(function (block) {
+      var body = block.split('\n').map(function (l) {
+        return esc(l).replace(/(https?:\/\/[^\s"'<>]+)/gi, function (m, u) {
+          return looksLikeImageUrl(u) ? '<img src="' + u + '" alt="">' : m;
+        });
+      }).join('<br>');
+      return '<p>' + body + '</p>';
     }).join('');
+  }
+
+  // ---- Paste diagnostics: show exactly what the browser handed us ----
+  function diagInfo(cd) {
+    var types = [], html = '', plain = '', files = [];
+    try { types = Array.prototype.slice.call(cd.types || []); } catch (e) {}
+    try { html = cd.getData('text/html') || ''; } catch (e) {}
+    try { plain = cd.getData('text/plain') || ''; } catch (e) {}
+    try {
+      var its = cd.items || [];
+      for (var i = 0; i < its.length; i++) {
+        if (its[i] && its[i].kind === 'file') files.push(its[i].type || 'file');
+      }
+    } catch (e) {}
+    return { types: types, html: html, plain: plain, files: files, note: '' };
+  }
+  function showDiag(d) {
+    var box = $('diag');
+    box.innerHTML = '';
+    box.hidden = false;
+    var h = document.createElement('h3');
+    h.textContent = '本次粘贴诊断';
+    box.appendChild(h);
+    var dl = document.createElement('dl');
+    var rows = [
+      ['剪贴板类型', d.types.length ? d.types.join(' / ') : '（读不到 types）', ''],
+      ['text/html', d.html ?
+        (d.html.length + ' 字符，含 <img>：' + (/<img\b/i.test(d.html) ? '是' : '否')) :
+        '空（没有富文本）', d.html ? 'hi' : 'bad'],
+      ['text/plain', d.plain ? d.plain.length + ' 字符' : '空', ''],
+      ['图片文件项', d.files.length ? d.files.join(' / ') : '无', ''],
+      ['采用路径', d.note || '—', '']
+    ];
+    if (d.html) rows.push(['HTML 开头', d.html.replace(/\s+/g, ' ').slice(0, 140) + '…', '']);
+    rows.forEach(function (r) {
+      var dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = r[0];
+      dd.textContent = r[1];
+      if (r[2]) dd.className = r[2];
+      dl.appendChild(dt);
+      dl.appendChild(dd);
+    });
+    box.appendChild(dl);
+    $('envTip').hidden = !!d.html;
+  }
+  function appendImageFiles(cd) {
+    var files = [];
+    try {
+      var its = cd.items || [];
+      for (var i = 0; i < its.length; i++) {
+        if (its[i] && its[i].kind === 'file' && /^image\//i.test(its[i].type)) {
+          var f = its[i].getAsFile && its[i].getAsFile();
+          if (f) files.push(f);
+        }
+      }
+    } catch (e) {}
+    if (!files.length) return;
+    var pending = files.length, urls = [];
+    files.forEach(function (f, i) {
+      var fr = new FileReader();
+      fr.onload = function () {
+        urls[i] = String(fr.result);
+        if (--pending === 0) {
+          var extra = urls.filter(Boolean).map(function (u) {
+            return '![剪贴板图片](' + u + ')';
+          }).join('\n\n');
+          var cur = $('output').value.trim();
+          $('output').value = (cur ? cur + '\n\n' : '') + extra + '\n';
+          renderPreview($('output').value);
+          toast('已追加 ' + urls.filter(Boolean).length + ' 张内嵌图片（发公众号前建议换成图床链接）');
+        }
+      };
+      fr.readAsDataURL(f);
+    });
   }
 
   function renderWarnings(r) {
@@ -614,6 +712,9 @@
     $('imgCount').textContent = '0 张图片';
     $('warnings').hidden = true;
     $('warnings').innerHTML = '';
+    $('diag').hidden = true;
+    $('diag').innerHTML = '';
+    $('envTip').hidden = true;
     renderImgList([]);
     renderPreview('');
     toast('已清空');
@@ -659,26 +760,42 @@
   }
 
   async function readClipboard() {
-    var html = '', plain = '';
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      if (navigator.clipboard.read) {
-        try {
-          var items = await navigator.clipboard.read();
-          for (var i = 0; i < items.length; i++) {
-            if (items[i].types && items[i].types.indexOf('text/html') >= 0) {
-              var blob = await items[i].getType('text/html');
-              html = await blob.text();
-              break;
-            }
+    var html = '', plain = '', types = [], blocked = '';
+    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.read) {
+      try {
+        var items = await navigator.clipboard.read();
+        for (var i = 0; i < items.length; i++) {
+          var ts = Array.prototype.slice.call(items[i].types || []);
+          types = types.concat(ts);
+          if (ts.indexOf('text/html') >= 0 && !html) {
+            html = await (await items[i].getType('text/html')).text();
           }
-        } catch (e) {}
-      }
-      if (!html && navigator.clipboard.readText) {
-        try { plain = await navigator.clipboard.readText(); } catch (e) {}
-      }
+          if (ts.indexOf('text/plain') >= 0 && !plain) {
+            plain = await (await items[i].getType('text/plain')).text();
+          }
+        }
+      } catch (e) { blocked = (e && e.name) ? e.name : 'blocked'; }
     }
-    if (!html && !plain) { toast('读不到剪贴板，请点一下灰色区域后按 Ctrl+V'); return; }
+    if (!html && !plain && typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.readText) {
+      try { plain = await navigator.clipboard.readText(); }
+      catch (e) { blocked = blocked || ((e && e.name) ? e.name : 'blocked'); }
+    }
+    if (!html && !plain) {
+      showDiag({
+        types: types.length ? types : ['（clipboard.read 不可用）'],
+        html: '', plain: '', files: [],
+        note: '读不到剪贴板' + (blocked ? '（' + blocked + '）' : '') + '，请点灰色区域后按 Ctrl+V'
+      });
+      toast('读不到剪贴板，请点一下灰色区域后按 Ctrl+V');
+      return;
+    }
     var fromHtml = looksLikeHtml(plain);
+    showDiag({
+      types: types.length ? types : ['（未知）'],
+      html: html, plain: plain, files: [],
+      note: html ? 'clipboard.read 读到 text/html' :
+        (fromHtml ? 'clipboard.read 只给 text/plain（HTML 源码）' : 'clipboard.read 只给 text/plain')
+    });
     runConvert(html || (fromHtml ? plain : plainToHtml(plain)),
       html ? '剪贴板网页内容' : (fromHtml ? '剪贴板 HTML 源码' : '剪贴板纯文本'));
   }
@@ -710,15 +827,35 @@
   function onPaste(e) {
     if (e.isComposing || !e.clipboardData) return;
     var t = e.target;
-    if (t && (t.id === 'output' || t.id === 'htmlSource' || t.id === 'sourceUrl')) return;
-    var html = e.clipboardData.getData('text/html') || '';
-    var plain = e.clipboardData.getData('text/plain') || '';
-    if (!html && !plain) return;
+    // Only these two are real input fields; pasting anywhere else should convert.
+    if (t && (t.id === 'htmlSource' || t.id === 'sourceUrl')) return;
+    var d = diagInfo(e.clipboardData);
+    if (!d.html && !d.plain && !d.files.length) {
+      d.note = '剪贴板是空的，未做转换';
+      showDiag(d);
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
-    var fromHtml = looksLikeHtml(plain);
-    runConvert(html || (fromHtml ? plain : plainToHtml(plain)),
-      html ? '网页富文本' : (fromHtml ? 'HTML 源码' : '纯文本'));
+    var fromHtml = looksLikeHtml(d.plain);
+    var input, label;
+    if (d.html) {
+      input = d.html;
+      label = '网页富文本';
+      d.note = 'text/html → 转换器（' + (/<img\b/i.test(d.html) ? '检测到 img 标签' : 'HTML 里没有 img，富文本本身可能不含图片') + '）';
+    } else if (fromHtml) {
+      input = d.plain;
+      label = 'HTML 源码';
+      d.note = 'text/plain 里是 HTML 源码';
+    } else {
+      input = plainToHtml(d.plain);
+      label = '纯文本';
+      d.note = '只有 text/plain，按纯文本转换（已尝试提取其中的图片链接）';
+    }
+    showDiag(d);
+    runConvert(input, label);
+    // Right-click "Copy image" puts an image/png file in the clipboard instead of HTML.
+    if (!d.html && d.files.length) appendImageFiles(e.clipboardData);
   }
 
   function handleFile(f) {
@@ -742,6 +879,18 @@
   $('btnCopy').addEventListener('click', function () { copyText($('output').value); });
   $('btnDownload').addEventListener('click', downloadMd);
   $('btnReadClip').addEventListener('click', readClipboard);
+  $('btnCopyUrl').addEventListener('click', function () {
+    var url = (typeof location !== 'undefined' ? location.href : '').split('?')[0];
+    if (!url) { toast('拿不到本页地址'); return; }
+    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(
+        function () { toast('已复制网址，粘到 Chrome / Edge 打开'); },
+        function () { toast('本页地址：' + url); }
+      );
+    } else {
+      toast('本页地址：' + url);
+    }
+  });
   $('btnDemo').addEventListener('click', function () { runConvert(demoHtml(), '示例内容'); });
   $('btnClear').addEventListener('click', clearAll);
   $('btnConvertSource').addEventListener('click', function () {
@@ -769,6 +918,9 @@
     version: VERSION,
     convert: convert,
     mdToHtml: mdToHtml,
+    plainToHtml: plainToHtml,
+    diagInfo: diagInfo,
+    showDiag: showDiag,
     toMarkdown: function (h, o) { return convert(h, o).md; }
   };
 })();
