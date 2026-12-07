@@ -64,6 +64,13 @@
           "label": "葫芦包日记",
           "hint": "日记与对话记录",
           "url": "https://betterma.github.io/pages/babyChat/"
+        },
+        {
+          "id": "pl-11",
+          "code": "PL-11 / BILL",
+          "label": "租房支出",
+          "hint": "月度账单录入 · 分类趋势",
+          "url": "expense/"
         }
       ]
     },
