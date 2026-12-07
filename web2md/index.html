@@ -221,7 +221,7 @@
     <h2>怎么用 / 为什么需要这个页面</h2>
     <ol>
       <li>在新闻网页按 <strong>Ctrl+A / Ctrl+C</strong> 全选复制，回到本页 <strong>Ctrl+V</strong>。浏览器复制时剪贴板里同时有 <code>text/html</code>（带 <code>&lt;img&gt;</code>）和 <code>text/plain</code>（只有文字）；普通的 Markdown 编辑器只读纯文本，所以图片会变成一串 alt 文字或直接消失。</li>
-      <li>本页读 <code>text/html</code>：会自动扫描 img 的<strong>每一个属性</strong>（未知 <code>data-*</code> 懒加载也能识别）、<code>srcset</code>、<code>&lt;picture&gt;</code>、<code>&lt;noscript&gt;</code> 回退、CSS <code>background-image</code>、包裹图片的 <code>&lt;a href&gt;</code>，并过滤 1×1 占位图。若 DOM 里一张都没取到，还会从原始 HTML 兜底捞图，避免只剩纯文本。相对路径的图片地址，在「高级」里填上来源网址即可补全。</li>
+      <li>本页读 <code>text/html</code>：按原文 DOM 顺序输出段落与图片（布局用的套层 <code>div</code> 不再被拆成假段落）。自动扫描 img 的<strong>每一个属性</strong>、<code>srcset</code>、<code>&lt;picture&gt;</code>、<code>&lt;noscript&gt;</code>、CSS <code>background-image</code>、包裹 <code>&lt;a href&gt;</code>，过滤 1×1 占位图。只有 DOM 一张都取不到时才从原始 HTML 兜底，避免只剩纯文本。相对路径在「高级」填来源网址即可补全。</li>
       <li>检查下方预览和图片清单，确认图片都在，然后点 <strong>复制 Markdown</strong>，粘到「公众号排版」工具里。编辑器会把 <code>![](https://…)</code> 里的图片交给已配置的图床转存；没配图床则保留原外链。</li>
       <li>图片仍是<strong>外链</strong>：部分网站有防盗链，预览里可能不显示，但地址是有效的。正式发公众号前建议配好图床，让图片转存到自己的存储。</li>
       <li>粘贴后会出现「本次粘贴诊断」：若 <code>text/html</code> 为空，说明当前环境没把富文本交给网页（应用内预览面板很常见），请点「复制本页网址」改用 Chrome / Edge 打开，或改走 HTML 源码 / .html 文件。纯文本里若带图片链接，页面也会尽量提取成 <code>![](…)</code>。</li>
@@ -251,11 +251,14 @@
     'srcset', 'data-srcset', 'data-original-set', 'data-lazy-srcset', 'data-srcset-original'
   ];
   var SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, IFRAME: 1, SVG: 1, CANVAS: 1, BUTTON: 1, FORM: 1, INPUT: 1, SELECT: 1, TEXTAREA: 1, VIDEO: 1, AUDIO: 1 };
-  var BLOCK = {
-    P: 1, DIV: 1, SECTION: 1, ARTICLE: 1, HEADER: 1, FOOTER: 1, MAIN: 1,
-    FIGURE: 1, FIGCAPTION: 1, UL: 1, OL: 1, TABLE: 1, TBODY: 1, THEAD: 1,
-    TR: 1, TD: 1, TH: 1, ASIDE: 1, CENTER: 1
+  // Layout wrappers are abundant in clipboard HTML (grid/flex shells). Treating every
+  // DIV as a hard paragraph boundary shreds reading order; only leaf-like wrappers
+  // that hold phrasing content should flush as a paragraph.
+  var LAYOUT = {
+    DIV: 1, SECTION: 1, ARTICLE: 1, HEADER: 1, FOOTER: 1, MAIN: 1,
+    ASIDE: 1, CENTER: 1, TBODY: 1, THEAD: 1, TR: 1
   };
+  var PARA = { P: 1, FIGURE: 1, TD: 1, TH: 1 };
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -545,6 +548,17 @@
     return out;
   }
 
+  function hasBlockChild(el) {
+    if (!el || !el.children) return false;
+    for (var i = 0; i < el.children.length; i++) {
+      var t = el.children[i].nodeName;
+      if (LAYOUT[t] || PARA[t] || t === 'UL' || t === 'OL' || t === 'TABLE' ||
+          t === 'PRE' || t === 'BLOCKQUOTE' || t === 'HR' || t === 'FIGCAPTION' ||
+          t === 'PICTURE' || /^H[1-6]$/.test(t)) return true;
+    }
+    return false;
+  }
+
   // Returns { md, images, missing, relative, unsupported, headings, recovered }
   function convert(html, o) {
     o = o || {};
@@ -561,7 +575,7 @@
     var doc = new DOMParser().parseFromString(source, 'text/html');
     var base = docsBase(doc, opts);
     var stat = { images: [], missing: 0, relative: 0, unsupported: 0, headings: 0, recovered: 0 };
-    var blocks = [], buf = '', seen = Object.create(null);
+    var blocks = [], buf = '', seen = Object.create(null), seenImg = Object.create(null);
 
     function flush() {
       var t = buf.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
@@ -569,17 +583,60 @@
       buf = '';
     }
     function push(b) { flush(); if (b) blocks.push(b); }
+    // u must already be noteUrl()'d when it comes from imageUrl(); emitBg notes itself.
+    function emitImage(u, alt) {
+      if (!u || seenImg[u]) return false;
+      seenImg[u] = 1;
+      stat.images.push(u);
+      push('![' + (alt || '') + '](' + u + ')');
+      return true;
+    }
+    // CSS background photos (common on card/grid pages) must be emitted HERE so
+    // they keep document order — never deferred to a trailing sweepRaw dump.
+    function emitBg(node) {
+      if (!opts.images || !node || !node.getAttribute) return;
+      if (node.querySelector && node.querySelector('img')) return;
+      var raw = urlFromCss(node.getAttribute('style'));
+      if (!raw) {
+        var keys = ['data-bg', 'data-background', 'data-background-image', 'data-image-url', 'data-img'];
+        for (var bi = 0; bi < keys.length && !raw; bi++) raw = node.getAttribute(keys[bi]) || '';
+      }
+      if (!raw) return;
+      var u = absolute(raw, base, opts);
+      if (!u || isPlaceholder(u) || !looksLikeImage(u)) return;
+      emitImage(noteUrl(u, stat), '');
+    }
+    // Second chance for a single <img>: re-run prepHtml on its own markup so a
+    // placeholder src can still be replaced without losing its position in the tree.
+    function resolveImg(node) {
+      var u = imageUrl(node, base, opts, stat);
+      if (u) return u;
+      var rawTag = node.outerHTML || '';
+      if (!rawTag) return '';
+      try {
+        var fixed = prepHtml(rawTag);
+        var d2 = new DOMParser().parseFromString(fixed, 'text/html');
+        var im2 = d2.querySelector && d2.querySelector('img');
+        if (im2) u = imageUrl(im2, base, opts, stat);
+      } catch (e) {}
+      return u || '';
+    }
 
     function walk(node) {
       if (node.nodeType === 3) { buf += (node.nodeValue || '').replace(/[\r\n\t]+/g, ' '); return; }
       if (node.nodeType !== 1) return;
-      var tag = node.nodeName, m, i;
+      var tag = node.nodeName, i;
       if (SKIP[tag]) return;
       if (tag === 'IMG') {
         if (!opts.images) return;
-        var u = imageUrl(node, base, opts, stat);
-        if (u) { stat.images.push(u); push('![' + altOf(node) + '](' + u + ')'); }
+        var u = resolveImg(node);
+        if (u) emitImage(u, altOf(node));
         else stat.missing++;
+        return;
+      }
+      if (tag === 'PICTURE') {
+        emitBg(node);
+        for (i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i]);
         return;
       }
       if (tag === 'FIGCAPTION') {
@@ -637,12 +694,25 @@
         }
         return;
       }
-      if (BLOCK[tag]) {
+      if (LAYOUT[tag]) {
+        emitBg(node);
+        if (hasBlockChild(node)) {
+          for (i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i]);
+        } else {
+          flush();
+          for (i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i]);
+          flush();
+        }
+        return;
+      }
+      if (PARA[tag]) {
+        emitBg(node);
         flush();
         for (i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i]);
         flush();
         return;
       }
+      emitBg(node);
       buf += inline(node, base, opts, stat);
     }
 
@@ -650,11 +720,13 @@
     for (var k = 0; k < body.childNodes.length; k++) walk(body.childNodes[k]);
     flush();
 
-    // Nothing usable came out of the DOM walk (or some images were lost) -> rescue
-    // them straight from the raw HTML so the result is never plain text only.
-    if (opts.images && (stat.images.length === 0 || stat.missing > 0)) {
+    // Last resort only: DOM walk found ZERO images. Trailing dumps destroy
+    // reading order, so never use this to backfill mid-article misses.
+    if (opts.images && stat.images.length === 0) {
       var extra = sweepRaw(html, base, opts, stat);
       for (var ei = 0; ei < extra.length; ei++) {
+        if (seenImg[extra[ei]]) continue;
+        seenImg[extra[ei]] = 1;
         stat.images.push(noteUrl(extra[ei], stat));
         blocks.push('![](' + extra[ei] + ')');
       }
@@ -894,10 +966,10 @@
     var w = $('warnings');
     w.innerHTML = '';
     var msgs = [];
-    if (r.missing) msgs.push('有 ' + r.missing + ' 张图片没读到地址（只有占位图，或懒加载属性未识别）。已自动从原始 HTML 兜底查找，可在下方图片清单里核对。');
+    if (r.missing) msgs.push('有 ' + r.missing + ' 张图片在原文位置没读到地址（占位图或未识别的懒加载属性）。这些位置不会再被挪到文末；请点「复制诊断信息」把原始 img 标签发我。');
     if (r.relative) msgs.push('有 ' + r.relative + ' 个图片地址是相对路径、没有补全。在「高级」里填上来源网页地址再转一次即可。');
     if (r.unsupported) msgs.push('有 ' + r.unsupported + ' 个地址是本地或浏览器内部协议（file:/blob: 等），公众号无法使用，需回到原网页另存图片或换图床。');
-    if (r.recovered) msgs.push('其中 ' + r.recovered + ' 张图片是从原始 HTML 兜底补回的，位置会统一排在正文后面；如果顺序不对，请点「复制诊断信息」把原始 img 标签发我。');
+    if (r.recovered) msgs.push('正文 DOM 里一张图都没取到，已从原始 HTML 兜底补回 ' + r.recovered + ' 张（仅此情况下会集中排在文末）。若顺序仍不对，请点「复制诊断信息」发我。');
     if (!r.md) msgs.push('没有提取到内容，请确认复制的是网页正文，或改用「HTML 源码」输入。');
     if (!msgs.length) { w.hidden = true; return; }
     w.hidden = false;
