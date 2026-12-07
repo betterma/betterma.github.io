@@ -1,5 +1,72 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-07T14:46:32+08:00",
-  "records": []
+  "updatedAt": "2026-12-07T07:07:47.732Z",
+  "records": [
+    {
+      "month": "2026-06",
+      "water": 0,
+      "electric": 82.38,
+      "gas": 0,
+      "property": 325.74,
+      "rent": 1600,
+      "bundle": null,
+      "declared": null,
+      "note": ""
+    },
+    {
+      "month": "2026-07",
+      "water": 0,
+      "electric": 28.07,
+      "gas": 3.45,
+      "property": 320,
+      "rent": 1600,
+      "bundle": null,
+      "declared": null,
+      "note": ""
+    },
+    {
+      "month": "2026-08",
+      "water": 0,
+      "electric": 96.32,
+      "gas": 0,
+      "property": 325.16,
+      "rent": 1600,
+      "bundle": null,
+      "declared": null,
+      "note": ""
+    },
+    {
+      "month": "2026-09",
+      "water": 0,
+      "electric": 168.15,
+      "gas": 27.6,
+      "property": 328.51,
+      "rent": 1600,
+      "bundle": null,
+      "declared": null,
+      "note": ""
+    },
+    {
+      "month": "2026-10",
+      "water": 0,
+      "electric": 170.93,
+      "gas": 0,
+      "property": 336.59,
+      "rent": 1600,
+      "bundle": null,
+      "declared": null,
+      "note": ""
+    },
+    {
+      "month": "2026-11",
+      "water": 0,
+      "electric": 109.46,
+      "gas": 86.25,
+      "property": 334.56,
+      "rent": 1600,
+      "bundle": null,
+      "declared": null,
+      "note": ""
+    }
+  ]
 }
