@@ -259,6 +259,15 @@
     ASIDE: 1, CENTER: 1, TBODY: 1, THEAD: 1, TR: 1
   };
   var PARA = { P: 1, FIGURE: 1, TD: 1, TH: 1 };
+  // Only true phrasing tags may collapse via inline(). Anything else (MSN custom
+  // elements, unknown wrappers, spans that hide block children) must walk children
+  // or the whole article becomes one mashed paragraph.
+  var PHRASE = {
+    SPAN: 1, FONT: 1, LABEL: 1, SMALL: 1, MARK: 1, TIME: 1, ABBR: 1, CITE: 1,
+    Q: 1, SUB: 1, SUP: 1, U: 1, B: 1, I: 1, STRONG: 1, EM: 1, DEL: 1, S: 1,
+    STRIKE: 1, CODE: 1, A: 1, WBR: 1, BDI: 1, BDO: 1, RUBY: 1, RT: 1, RP: 1,
+    INS: 1, KBD: 1, SAMP: 1, VAR: 1, DFN: 1, DATA: 1
+  };
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -554,9 +563,21 @@
       var t = el.children[i].nodeName;
       if (LAYOUT[t] || PARA[t] || t === 'UL' || t === 'OL' || t === 'TABLE' ||
           t === 'PRE' || t === 'BLOCKQUOTE' || t === 'HR' || t === 'FIGCAPTION' ||
-          t === 'PICTURE' || /^H[1-6]$/.test(t)) return true;
+          t === 'PICTURE' || t === 'IMG' || t === 'BR' || /^H[1-6]$/.test(t)) return true;
+      // Custom elements / unknown wrappers that themselves nest blocks.
+      if (!PHRASE[t] && !SKIP[t] && hasBlockChild(el.children[i])) return true;
     }
     return false;
+  }
+  function isPhraseOnly(el) {
+    if (!el || !el.children || !el.children.length) return true;
+    for (var i = 0; i < el.children.length; i++) {
+      var t = el.children[i].nodeName;
+      if (t === 'IMG' || t === 'BR' || t === 'PICTURE') return false;
+      if (!PHRASE[t] && !SKIP[t]) return false;
+      if (!isPhraseOnly(el.children[i])) return false;
+    }
+    return true;
   }
 
   // Returns { md, images, missing, relative, unsupported, headings, recovered }
@@ -584,8 +605,11 @@
     }
     function push(b) { flush(); if (b) blocks.push(b); }
     // u must already be noteUrl()'d when it comes from imageUrl(); emitBg notes itself.
-    function emitImage(u, alt) {
-      if (!u || seenImg[u]) return false;
+    // force=true (real <img>) keeps intentional duplicate photos in reading order;
+    // force=false (CSS background) still dedupes against URLs already emitted.
+    function emitImage(u, alt, force) {
+      if (!u) return false;
+      if (!force && seenImg[u]) return false;
       seenImg[u] = 1;
       stat.images.push(u);
       push('![' + (alt || '') + '](' + u + ')');
@@ -604,7 +628,7 @@
       if (!raw) return;
       var u = absolute(raw, base, opts);
       if (!u || isPlaceholder(u) || !looksLikeImage(u)) return;
-      emitImage(noteUrl(u, stat), '');
+      emitImage(noteUrl(u, stat), '', false);
     }
     // Second chance for a single <img>: re-run prepHtml on its own markup so a
     // placeholder src can still be replaced without losing its position in the tree.
@@ -621,22 +645,40 @@
       } catch (e) {}
       return u || '';
     }
+    function walkChildren(node) {
+      for (var i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i]);
+    }
+    // Unknown / custom wrappers: walk children in order. Leaf-like shells that only
+    // hold phrasing text flush as one paragraph (same as a plain <p>).
+    function walkContainer(node, asPara) {
+      emitBg(node);
+      if (asPara) flush();
+      walkChildren(node);
+      if (asPara) flush();
+    }
 
     function walk(node) {
       if (node.nodeType === 3) { buf += (node.nodeValue || '').replace(/[\r\n\t]+/g, ' '); return; }
       if (node.nodeType !== 1) return;
       var tag = node.nodeName, i;
       if (SKIP[tag]) return;
+      if (tag === 'BR') {
+        // Hard line break from the source page becomes a paragraph boundary so
+        // news bodies that use <br><br> instead of <p> still split correctly.
+        if (buf.replace(/\s+/g, '')) flush();
+        else buf += '\n';
+        return;
+      }
       if (tag === 'IMG') {
         if (!opts.images) return;
         var u = resolveImg(node);
-        if (u) emitImage(u, altOf(node));
+        if (u) emitImage(u, altOf(node), true);
         else stat.missing++;
         return;
       }
       if (tag === 'PICTURE') {
         emitBg(node);
-        for (i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i]);
+        walkChildren(node);
         return;
       }
       if (tag === 'FIGCAPTION') {
@@ -661,8 +703,16 @@
         return;
       }
       if (tag === 'BLOCKQUOTE') {
-        var q = inline(node, base, opts, stat).replace(/\s+/g, ' ').trim();
-        if (q) push('> ' + q);
+        // Keep nested paragraphs/images in document order instead of flattening.
+        flush();
+        var before = blocks.length;
+        walkChildren(node);
+        flush();
+        for (i = before; i < blocks.length; i++) {
+          if (!/^>/.test(blocks[i]) && !/^!\[/.test(blocks[i]) && !/^```/.test(blocks[i])) {
+            blocks[i] = '> ' + blocks[i].replace(/\n/g, '\n> ');
+          }
+        }
         return;
       }
       if (tag === 'UL' || tag === 'OL') {
@@ -695,25 +745,20 @@
         return;
       }
       if (LAYOUT[tag]) {
-        emitBg(node);
-        if (hasBlockChild(node)) {
-          for (i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i]);
-        } else {
-          flush();
-          for (i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i]);
-          flush();
-        }
+        walkContainer(node, !hasBlockChild(node));
         return;
       }
       if (PARA[tag]) {
-        emitBg(node);
-        flush();
-        for (i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i]);
-        flush();
+        walkContainer(node, true);
         return;
       }
-      emitBg(node);
-      buf += inline(node, base, opts, stat);
+      if (PHRASE[tag] && isPhraseOnly(node)) {
+        buf += inline(node, base, opts, stat);
+        return;
+      }
+      // Custom elements (MSN consumption-page shells, web components, etc.):
+      // never collapse via inline() — that was the root cause of lost paragraph order.
+      walkContainer(node, !hasBlockChild(node) && isPhraseOnly(node));
     }
 
     var body = doc.body || doc.documentElement;
