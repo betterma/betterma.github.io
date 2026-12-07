@@ -159,7 +159,7 @@
       <button class="btn" id="btnExport">Download data.json</button>
       <button class="btn" id="btnImport">Import data.json</button>
       <button class="btn primary" id="btnSaveGh">Save to GitHub</button>
-      <button class="btn danger" id="btnReset">Reset to history</button>
+      <button class="btn danger" id="btnClearAll">Clear all</button>
     </div>
   </div>
 </div>
@@ -167,9 +167,9 @@
 <div class="shell">
   <div class="head">
     <h1>Rental Expense Trends</h1>
-    <p>Track water, electricity, gas, property fee and rent by month. The total is summed automatically, and every category can be viewed as a line chart. History for 2026-06 through 2026-11 lives in <code>expense/data.json</code> in this GitHub repository, so it is shared across devices and has a full commit history.</p>
+    <p>Track water, electricity, gas, property fee and rent by month. The total is summed automatically, and every category can be viewed as a line chart. Every record lives in <code>expense/data.json</code> in this GitHub repository, so it is shared across devices and has a full commit history. The sheet starts empty - add your own months below.</p>
     <div class="warn">
-      <b>Data basis:</b> The original property bill bundles the property fee, common-area charges and water into <b>one single amount</b>. To make category trends readable, it is split using the stated fixed property fee of <b>299.20</b>: Property = 299.20, Water (incl. common-area) = bundled amount - 299.20. Splitting changes only the classification, never the total, so each month's calculated total matches the receipt total exactly. Gas and electricity are assigned to the receipt month as noted (bills are not issued every month); original billing cycles and payment dates are listed under Source Bill Reconciliation below.
+      <b>Getting started:</b> Pick a month, fill in the five categories (Total is calculated for you), and click <b>Save month</b>. Then click <b>Save to GitHub</b> to write the file as a commit, or use <b>Download data.json</b> and commit it yourself. The two extra fields are optional checks only: if a property bill bundles the fee, common-area charges and water into one amount, enter that <b>Bundled property bill</b> and split it into the categories yourself; enter the <b>Receipt total</b> to have the reconciliation table verify your split. Leave both blank if you do not need them.
     </div>
   </div>
 
@@ -280,7 +280,7 @@
   <details>
     <summary>Source bill reconciliation (split basis / billing cycle / receipt total)</summary>
     <div class="detail-bd">
-      <p style="margin-bottom:10px">Use this table when reconciling with the landlord: it checks whether Property + Water equals the bundled bill, and whether the calculated total equals the receipt total. <b>Note:</b> entries here are grouped by the receipt month as labelled. Property billing cycles and utility meter-reading cycles do not align with calendar months. If you need to recompute on an actual billing-cycle basis, use the Billing cycle column below to avoid double counting or omissions across periods.</p>
+      <p style="margin-bottom:10px">Use this table when reconciling with the landlord: it checks whether Property + Water equals the bundled bill you entered, and whether the calculated total equals the receipt total. Both check values are optional, so rows stay blank until you supply them. Billing cycles and meter-reading periods do not always align with calendar months - put the real cycle and payment dates in the Billing cycle note so you can recompute on an actual-cycle basis later and avoid double counting or omissions across periods.</p>
       <div class="table-scroll">
         <table class="audit">
           <thead><tr><th>Month</th><th class="num">Bundled bill</th><th class="num">Split check</th><th class="num">Calculated / Receipt</th><th>Billing cycle · payment date</th></tr></thead>
@@ -296,7 +296,7 @@
       <ul>
         <li>The single source of truth is <code>expense/data.json</code> in this GitHub repository. The page loads it on every open. Expense data is never written to <code>localStorage</code>, <code>sessionStorage</code>, cookies or any browser database.</li>
         <li>Any add, edit, delete, import or reset changes only the in-memory view. The status badge turns to <b>UNSAVED CHANGES</b> and the page warns you before you close the tab. Click <b>Save to GitHub</b> to commit it, or <b>Download data.json</b> to commit the file by hand.</li>
-        <li>Built-in history for 2026-06 through 2026-11 is shown instantly as a fallback if <code>data.json</code> cannot be loaded, so the page still works offline. <b>Reset to history</b> restores that baseline in memory; save it to publish.</li>
+        <li>No records are bundled with this page. It renders an empty sheet immediately and then loads whatever is in <code>expense/data.json</code>; if that file cannot be read, the empty sheet stays so you can still type. <b>Clear all</b> empties the in-memory view - save it to publish an empty data file.</li>
         <li>The chart shows Total by default. Categories can be combined; ticking Y axis from 0 switches to a shared absolute scale, while leaving it unticked scales to the selected categories' range, which makes small utility fluctuations visible.</li>
         <li>The chart is drawn with native SVG and has no external dependencies. The GitHub API is used only when you verify, reload or save.</li>
         <li>This page lives in a public repository, so all amounts in <code>data.json</code> are publicly visible along with the source. If you would rather keep them private, this is not the right storage - use a private repository and a server-side function instead.</li>
@@ -314,24 +314,8 @@
 (function () {
   'use strict';
 
-  // Built-in fallback history (2026-06 to 2026-11). The live source is expense/data.json.
-  // Basis: property fee fixed at 299.20; water (incl. common-area) = bundled bill - 299.20
-  // bundle = original bundled property bill; declared = receipt total for the month
-  var SEED = [
-    { month: '2026-06', water: 26.54, electric: 82.38, gas: 3.45,  property: 299.20, rent: 1600.00, bundle: 325.74, declared: 2011.57,
-      note: 'Property: 2026-07 fee; water/common: 5.26-6.25; electricity paid 2026-07-06; gas paid 2026-08-04 (3.45, small, assigned to this month)' },
-    { month: '2026-07', water: 20.85, electric: 28.07, gas: 0,     property: 299.20, rent: 1600.00, bundle: 320.05, declared: 1948.12,
-      note: 'Property: 2026-08 fee; common-area: 6.26-7.25; electricity paid 2026-08-04; no new gas bill (3.45 already assigned to Jun)' },
-    { month: '2026-08', water: 25.96, electric: 96.32, gas: 27.60, property: 299.20, rent: 1600.00, bundle: 325.16, declared: 2049.08,
-      note: 'Property: 2026-09 fee; water/common: 7.26-8.25; electricity paid 2026-09-10; gas invoice 8 m3, issued 2026-10-04' },
-    { month: '2026-09', water: 29.31, electric: 168.15, gas: 0,    property: 299.20, rent: 1600.00, bundle: 328.51, declared: 2096.66,
-      note: 'Property: 2026-10 fee; water/common: 8.26-9.25; electricity paid 2026-10-09; no new gas bill (27.60 already assigned to Aug)' },
-    { month: '2026-10', water: 37.39, electric: 170.93, gas: 0,    property: 299.20, rent: 1600.00, bundle: 336.59, declared: 2107.52,
-      note: 'Property: 2026-11 fee; water/common: 9.26-10.25; electricity paid 2026-11-09; no new gas bill' },
-    { month: '2026-11', water: 35.36, electric: 109.46, gas: 86.25, property: 299.20, rent: 1600.00, bundle: 334.56, declared: 2130.27,
-      note: 'Property: Dec bill (handwritten receipt total 2130, 0.27 below 2130.27 due to rounding); electricity paid 2026-12-04; gas 25 m3, Dec bill' }
-  ];
-
+  // No built-in records. expense/data.json in the repository is the only data source.
+  // bundle / declared are optional reconciliation checks supplied by the user.
   var CATS = [
     { key: 'water',    label: 'Water',       color: '#3b9ae1' },
     { key: 'electric', label: 'Electricity', color: '#e8941a' },
@@ -468,7 +452,7 @@
 
   function loadRemote(manual) {
     if (typeof fetch !== 'function') {
-      setSyncMsg('This browser cannot fetch data.json. Built-in history is shown (read only).');
+      setSyncMsg('This browser cannot fetch data.json. An empty sheet is shown (read only).');
       return;
     }
     var cfg = readCfg();
@@ -476,7 +460,7 @@
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (d) {
         var rs = d && d.records;
-        if (!Array.isArray(rs) || !rs.length || !rs.every(validRec)) throw new Error('invalid data.json');
+        if (!Array.isArray(rs) || !rs.every(validRec)) throw new Error('invalid data.json');
         if (dirty) {
           setSyncMsg('Loaded expense/data.json from ' + repoLabel(cfg) + ', but your unsaved edits were kept in memory. Save to GitHub to publish them.');
           return;
@@ -485,12 +469,15 @@
         lastSha = null;
         render();
         $('fMonth').value = nextMonth();
-        setSyncMsg('Loaded ' + records.length + ' months from expense/data.json in ' + repoLabel(cfg) + '. ' +
-          (connected ? 'Token is ready - you can save changes.' : 'Read only until a token is added.'));
+        setSyncMsg(records.length
+          ? 'Loaded ' + records.length + ' months from expense/data.json in ' + repoLabel(cfg) + '. ' +
+            (connected ? 'Token is ready - you can save changes.' : 'Read only until a token is added.')
+          : 'No records in expense/data.json yet. Add a month above, then save to GitHub. ' +
+            (connected ? 'Token is ready.' : 'Read only until a token is added.'));
       })
       .catch(function (e) {
         setSyncMsg('Could not load expense/data.json (' + (e && e.message ? e.message : e) +
-          '). Showing built-in history. Nothing is stored in this browser.');
+          '). Showing an empty sheet. Nothing is stored in this browser.');
       });
   }
 
@@ -762,7 +749,7 @@
         '<button class="rowbtn del" data-del="' + esc(r.month) + '">Delete</button></div></td>';
       html += '</tr>';
     }
-    if (!records.length) html = '<tr><td colspan="9" style="text-align:center;color:#8993a3;padding:26px">No data</td></tr>';
+    if (!records.length) html = '<tr><td colspan="9" style="text-align:center;color:#8993a3;padding:26px">No records yet - add a month above</td></tr>';
     $('mainTable').querySelector('tbody').innerHTML = html;
     $('tableCount').textContent = records.length + ' months';
   }
@@ -783,7 +770,7 @@
         (totalOk ? ' <span class="ok">✓</span>' : ' <span class="bad">Mismatch</span>') + '</td>';
       html += '<td>' + (r.note ? esc(r.note) : '—') + '</td></tr>';
     }
-    $('auditBody').innerHTML = html || '<tr><td colspan="5">No data</td></tr>';
+    $('auditBody').innerHTML = html || '<tr><td colspan="5">No records yet</td></tr>';
   }
 
   function render() { renderStats(); renderChips(); renderChart(); renderTable(); renderAudit(); }
@@ -849,10 +836,11 @@
       try {
         var d = JSON.parse(fr.result);
         var rs = Array.isArray(d) ? d : (d && d.records);
-        if (!Array.isArray(rs) || !rs.length || !rs.every(validRec)) throw new Error('Invalid format');
+        if (!Array.isArray(rs) || !rs.every(validRec)) throw new Error('Invalid format');
         setRecords(rs, true);
         clearForm(); $('fMonth').value = nextMonth(); render();
-        toast('Imported ' + records.length + ' months - save to GitHub to publish');
+        toast(records.length ? 'Imported ' + records.length + ' months - save to GitHub to publish'
+          : 'Imported an empty sheet - save to GitHub to publish');
       } catch (e) { toast('Import failed: ' + e.message); }
     };
     fr.readAsText(file, 'utf-8');
@@ -909,11 +897,12 @@
     if (this.files && this.files[0]) doImport(this.files[0]);
     this.value = '';
   });
-  $('btnReset').addEventListener('click', function () {
-    if (confirm('This replaces the in-memory view with the 2026-06 to 2026-11 history. Continue?\nClick Save to GitHub afterwards to publish it.')) {
-      setRecords(clone(SEED), true);
+  $('btnClearAll').addEventListener('click', function () {
+    if (!records.length) { toast('The sheet is already empty'); return; }
+    if (confirm('Remove all ' + records.length + ' month(s) from the in-memory view?\nClick Save to GitHub afterwards to publish the empty file.')) {
+      setRecords([], true);
       clearForm(); $('fMonth').value = nextMonth(); render();
-      toast('History restored in memory - save to GitHub to publish');
+      toast('All records cleared in memory - save to GitHub to publish');
     }
   });
 
@@ -939,12 +928,12 @@
     if (saved) { $('ghToken').value = saved; $('ghRemember').checked = true; ghToken = saved; }
   } catch (e) { /* storage unavailable */ }
 
-  // Instant baseline render (also works offline), then refresh from GitHub.
-  setRecords(clone(SEED), false);
+  // Empty baseline render (also works offline), then refresh from GitHub.
+  setRecords([], false);
   $('fMonth').value = nextMonth();
   render();
   updateBadge();
-  setSyncMsg('Built-in history shown. Loading expense/data.json from GitHub ...');
+  setSyncMsg('Empty sheet shown. Loading expense/data.json from GitHub ...');
   loadRemote(false);
 })();
 </script>
