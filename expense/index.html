@@ -41,6 +41,7 @@
   .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   .btn.primary:hover { background: #2f60c9; color: #fff; }
   .btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
 
   .shell { max-width: 1080px; margin: 0 auto; padding: 30px 24px 64px; }
   .head { margin-bottom: 20px; }
@@ -61,11 +62,25 @@
   .card-bd { padding: 16px 18px; }
   .spacer { flex: 1; }
 
+  /* Sync status */
+  .badge { display: inline-flex; align-items: center; font: 600 10.5px/1 var(--sans); letter-spacing: .04em; padding: 6px 10px; border-radius: 20px; border: 1px solid; white-space: nowrap; }
+  .badge.ro { color: #6b7688; background: #f2f4f7; border-color: #dde2ea; }
+  .badge.ok { color: #1f9d63; background: #eaf8f0; border-color: #bfe8d0; }
+  .badge.dirty { color: #a5680c; background: #fff5e2; border-color: #f2d79b; }
+  .badge.busy { color: #3b6fe0; background: #edf3ff; border-color: #c9daff; }
+  .sync-msg { font-size: 12px; color: var(--ink-2); line-height: 1.7; margin-bottom: 14px; }
+  .sync-hint { font-size: 11.5px; color: var(--muted); line-height: 1.75; margin-top: 12px; }
+  .remember { font-size: 11.5px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .sync-guide { margin: 14px 0 0; box-shadow: none; border: none; border-top: 1px solid var(--line); border-radius: 0; }
+  .sync-guide summary { font-size: 12px; padding: 11px 0 0; font-weight: 600; }
+  .sync-guide .detail-bd { font-size: 12px; padding: 10px 0 0; }
+
   /* Entry form */
   .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 12px; }
   .field label { display: block; font-size: 11.5px; color: var(--ink-2); margin-bottom: 5px; font-weight: 500; }
   .field input { width: 100%; padding: 8px 10px; font: 13px/1.3 var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 7px; font-variant-numeric: tabular-nums; }
   .field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .field input[type=password] { font-family: var(--mono); letter-spacing: .02em; }
   .field.wide { grid-column: 1 / -1; }
   .form-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-top: 14px; }
   .form-note { font-size: 11.5px; color: var(--muted); line-height: 1.6; }
@@ -141,8 +156,9 @@
     </a>
     <div class="topbar-right">
       <a class="back" href="../">← Back to navigation</a>
-      <button class="btn" id="btnExport">Export backup</button>
-      <button class="btn" id="btnImport">Import backup</button>
+      <button class="btn" id="btnExport">Download data.json</button>
+      <button class="btn" id="btnImport">Import data.json</button>
+      <button class="btn primary" id="btnSaveGh">Save to GitHub</button>
       <button class="btn danger" id="btnReset">Reset to history</button>
     </div>
   </div>
@@ -151,13 +167,52 @@
 <div class="shell">
   <div class="head">
     <h1>Rental Expense Trends</h1>
-    <p>Track water, electricity, gas, property fee and rent by month. The total is summed automatically, and every category can be viewed as a line chart. History for 2026-06 through 2026-11 is preloaded, so you can start adding new months right away.</p>
+    <p>Track water, electricity, gas, property fee and rent by month. The total is summed automatically, and every category can be viewed as a line chart. History for 2026-06 through 2026-11 lives in <code>expense/data.json</code> in this GitHub repository, so it is shared across devices and has a full commit history.</p>
     <div class="warn">
       <b>Data basis:</b> The original property bill bundles the property fee, common-area charges and water into <b>one single amount</b>. To make category trends readable, it is split using the stated fixed property fee of <b>299.20</b>: Property = 299.20, Water (incl. common-area) = bundled amount - 299.20. Splitting changes only the classification, never the total, so each month's calculated total matches the receipt total exactly. Gas and electricity are assigned to the receipt month as noted (bills are not issued every month); original billing cycles and payment dates are listed under Source Bill Reconciliation below.
     </div>
   </div>
 
   <div class="stats" id="stats"></div>
+
+  <div class="card" id="syncCard">
+    <div class="card-hd">
+      <h2>GitHub sync</h2>
+      <span class="sub">Single source of truth: <code>expense/data.json</code></span>
+      <span class="spacer"></span>
+      <span class="badge ro" id="syncBadge">READ ONLY</span>
+    </div>
+    <div class="card-bd">
+      <p class="sync-msg" id="syncMsg">Loading expense/data.json ...</p>
+      <div class="form-grid">
+        <div class="field"><label for="ghOwner">Owner</label><input type="text" id="ghOwner" value="betterma" spellcheck="false" autocomplete="off"></div>
+        <div class="field"><label for="ghRepo">Repository</label><input type="text" id="ghRepo" value="betterma.github.io" spellcheck="false" autocomplete="off"></div>
+        <div class="field"><label for="ghBranch">Branch</label><input type="text" id="ghBranch" value="main" spellcheck="false" autocomplete="off"></div>
+        <div class="field wide"><label for="ghToken">Fine-grained personal access token (Contents: read &amp; write)</label><input type="password" id="ghToken" placeholder="github_pat_..." spellcheck="false" autocomplete="off"></div>
+      </div>
+      <div class="form-actions">
+        <label class="remember"><input type="checkbox" id="ghRemember"> Keep token for this browser tab</label>
+        <button class="btn" id="btnVerify">Verify token</button>
+        <button class="btn" id="btnReload">Reload from GitHub</button>
+        <button class="btn" id="btnForget">Forget token</button>
+      </div>
+      <p class="sync-hint">No expense data is stored in this browser. Edits live in memory only and are lost on refresh until you save them to GitHub. The token is a credential, not your data: by default it stays in memory only, it is never written to this repository, and it is never part of any commit. Ticking the box keeps it in sessionStorage for this tab only, cleared when the tab closes.</p>
+      <details class="sync-guide">
+        <summary>How to create the token &amp; how saving works</summary>
+        <div class="detail-bd">
+          <ul>
+            <li>In GitHub, open <b>Settings &gt; Developer settings &gt; Personal access tokens &gt; Fine-grained tokens</b> and generate a new token. Set <b>Expiration</b> as you like.</li>
+            <li>Under <b>Repository access</b> choose <b>Only select repositories</b> and pick this repository. Under <b>Repository permissions</b> set <b>Contents: Read and write</b> and leave every other permission at No access.</li>
+            <li>Paste it above and click <b>Save to GitHub</b>. Verifying first is optional. Never use a classic token with the full <code>repo</code> scope, and never enter any token on a shared or public computer.</li>
+            <li>Saving calls the GitHub Contents API: it reads the current file <code>sha</code>, commits the new <code>expense/data.json</code>, and stores the new <code>sha</code>. If someone else changed the file since your last save, you will be asked to reload first, so nothing is silently overwritten.</li>
+            <li>Every save is a git commit, so the repository holds the complete change history. Other visitors see the update after the next Pages build (usually about one minute). To read the newest file immediately, use <b>Reload from GitHub</b>.</li>
+            <li>Without a token the page is read only. You can still edit in memory and use <b>Download data.json</b>, then commit that file yourself or hand it to your assistant.</li>
+            <li>This repository is public, so every amount in <code>data.json</code> is publicly readable. Tokens are not stored in the repository.</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </div>
 
   <div class="card" id="formCard">
     <div class="card-hd">
@@ -181,7 +236,7 @@
       <div class="form-actions">
         <button class="btn primary" id="btnSave">Save month</button>
         <button class="btn" id="btnCancel" style="display:none">Cancel edit</button>
-        <span class="form-note">Blank fields count as 0. The total is summed from the five categories automatically - no need to enter it.</span>
+        <span class="form-note">Blank fields count as 0. The total is summed from the five categories automatically. This only updates the in-memory view - click Save to GitHub to persist it.</span>
       </div>
     </div>
   </div>
@@ -239,15 +294,17 @@
     <summary>How it works &amp; where data lives</summary>
     <div class="detail-bd">
       <ul>
-        <li>Data is stored in <b>this browser's localStorage</b> (key <code>mz-expense-v1</code>) and is never uploaded. Switching device, browser or domain, or clearing the cache, will make it unavailable - use Export backup in the top right regularly and Import backup on the new device.</li>
-        <li>History for 2026-06 through 2026-11 is written automatically on first open. If you delete something by mistake or want to return to the baseline, use Reset to history (this overwrites everything currently entered and asks for confirmation first).</li>
+        <li>The single source of truth is <code>expense/data.json</code> in this GitHub repository. The page loads it on every open. Expense data is never written to <code>localStorage</code>, <code>sessionStorage</code>, cookies or any browser database.</li>
+        <li>Any add, edit, delete, import or reset changes only the in-memory view. The status badge turns to <b>UNSAVED CHANGES</b> and the page warns you before you close the tab. Click <b>Save to GitHub</b> to commit it, or <b>Download data.json</b> to commit the file by hand.</li>
+        <li>Built-in history for 2026-06 through 2026-11 is shown instantly as a fallback if <code>data.json</code> cannot be loaded, so the page still works offline. <b>Reset to history</b> restores that baseline in memory; save it to publish.</li>
         <li>The chart shows Total by default. Categories can be combined; ticking Y axis from 0 switches to a shared absolute scale, while leaving it unticked scales to the selected categories' range, which makes small utility fluctuations visible.</li>
-        <li>This page lives in a public repository, so the preloaded bill details are publicly visible along with the source. If you would rather keep them private, remove the amounts from the <code>SEED</code> array in the source, commit again, and import your data manually.</li>
+        <li>The chart is drawn with native SVG and has no external dependencies. The GitHub API is used only when you verify, reload or save.</li>
+        <li>This page lives in a public repository, so all amounts in <code>data.json</code> are publicly visible along with the source. If you would rather keep them private, this is not the right storage - use a private repository and a server-side function instead.</li>
       </ul>
     </div>
   </details>
 
-  <p class="foot">Mazha Workspace · Living / Rental Expense Trends &nbsp;·&nbsp; Static page, no external dependencies, works offline</p>
+  <p class="foot">Mazha Workspace · Living / Rental Expense Trends &nbsp;·&nbsp; Static page · data stored in this GitHub repository · chart has no external dependencies</p>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -257,7 +314,7 @@
 (function () {
   'use strict';
 
-  // History data (2026-06 to 2026-11)
+  // Built-in fallback history (2026-06 to 2026-11). The live source is expense/data.json.
   // Basis: property fee fixed at 299.20; water (incl. common-area) = bundled bill - 299.20
   // bundle = original bundled property bill; declared = receipt total for the month
   var SEED = [
@@ -284,13 +341,19 @@
     { key: 'total',    label: 'Total',       color: '#1d2430' }
   ];
   var FIELDS = ['water', 'electric', 'gas', 'property', 'rent'];
-  var KEY = 'mz-expense-v1';
+  var GH_DEFAULTS = { owner: 'betterma', repo: 'betterma.github.io', branch: 'main', path: 'expense/data.json' };
+  var TOKEN_KEY = 'mz-expense-token';
 
   var records = [];
   var selected = { total: true };
   var yZero = false;
   var editing = null;
   var geom = null;
+  var dirty = false;
+  var connected = false;
+  var busy = false;
+  var lastSha = null;
+  var ghToken = '';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -310,35 +373,225 @@
     return Math.round(t * 100) / 100;
   }
   function val(r, key) { return key === 'total' ? sum(r) : n2(r[key]); }
+  function clone(v) { return JSON.parse(JSON.stringify(v)); }
+  function validRec(r) { return r && /^\d{4}-\d{2}$/.test(r.month); }
+  function normalize(rs) {
+    return rs.map(function (r) {
+      return { month: r.month, water: n2(r.water), electric: n2(r.electric), gas: n2(r.gas),
+        property: n2(r.property), rent: n2(r.rent),
+        bundle: r.bundle == null ? null : n2(r.bundle), declared: r.declared == null ? null : n2(r.declared),
+        note: r.note || '' };
+    });
+  }
 
   function toast(msg) {
     var t = $('toast');
     t.textContent = msg;
     t.classList.add('show');
     clearTimeout(toast._t);
-    toast._t = setTimeout(function () { t.classList.remove('show'); }, 2200);
+    toast._t = setTimeout(function () { t.classList.remove('show'); }, 2600);
+  }
+  function setSyncMsg(msg) { $('syncMsg').textContent = msg; }
+  function updateBadge() {
+    var b = $('syncBadge'), cls = 'badge ', txt;
+    if (busy) { cls += 'busy'; txt = 'SAVING ...'; }
+    else if (dirty) { cls += 'dirty'; txt = 'UNSAVED CHANGES'; }
+    else if (connected) { cls += 'ok'; txt = 'IN SYNC'; }
+    else { cls += 'ro'; txt = 'READ ONLY'; }
+    b.className = cls;
+    b.textContent = txt;
+  }
+  function setDirty(v) { dirty = !!v; updateBadge(); }
+
+  // Records live in memory only. No expense data touches browser storage.
+  function setRecords(rs, isDirty) {
+    records = normalize(rs).sort(function (a, b) { return a.month.localeCompare(b.month); });
+    setDirty(!!isDirty);
   }
 
-  function load() {
+  // ---- GitHub storage layer -------------------------------------------------
+  function readCfg() {
+    function gv(id, d) { var el = $(id); var v = el && el.value ? el.value.trim() : ''; return v || d; }
+    return { owner: gv('ghOwner', GH_DEFAULTS.owner), repo: gv('ghRepo', GH_DEFAULTS.repo),
+      branch: gv('ghBranch', GH_DEFAULTS.branch), path: GH_DEFAULTS.path };
+  }
+  function repoLabel(cfg) { return cfg.owner + '/' + cfg.repo + ' (' + cfg.branch + ')'; }
+  function apiUrl(cfg) {
+    return 'https://api.github.com/repos/' + cfg.owner + '/' + cfg.repo + '/contents/' + cfg.path;
+  }
+  function authHeaders(token) {
+    return { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28' };
+  }
+  function currentToken() {
+    if (ghToken) return ghToken;
+    try { return (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(TOKEN_KEY)) || ''; }
+    catch (e) { return ''; }
+  }
+  function applyToken() {
+    var el = $('ghToken');
+    var v = el && el.value ? el.value.trim() : '';
+    ghToken = v;
+    var remember = $('ghRemember').checked;
     try {
-      var raw = localStorage.getItem(KEY);
-      if (raw) {
-        var d = JSON.parse(raw);
-        if (d && Array.isArray(d.records) && d.records.length) return d.records.filter(validRec);
+      if (typeof sessionStorage !== 'undefined') {
+        if (remember && v) sessionStorage.setItem(TOKEN_KEY, v);
+        else sessionStorage.removeItem(TOKEN_KEY);
       }
-    } catch (e) { /* fall through to preloaded history */ }
-    var seed = JSON.parse(JSON.stringify(SEED));
-    save(seed);
-    return seed;
+    } catch (e) { /* storage unavailable - memory only */ }
+    if (!v) connected = false;
+    updateBadge();
   }
-  function validRec(r) { return r && /^\d{4}-\d{2}$/.test(r.month); }
-  function save(rs) {
-    records = rs.slice().sort(function (a, b) { return a.month.localeCompare(b.month); });
-    try { localStorage.setItem(KEY, JSON.stringify({ version: 1, records: records })); }
-    catch (e) { toast('Could not save locally - please export a backup'); }
+  function b64utf8(str) {
+    var bytes;
+    if (typeof TextEncoder !== 'undefined') bytes = new TextEncoder().encode(str);
+    else {
+      var u = unescape(encodeURIComponent(str));
+      bytes = [];
+      for (var q = 0; q < u.length; q++) bytes.push(u.charCodeAt(q));
+    }
+    var bin = '', CH = 0x8000;
+    for (var i = 0; i < bytes.length; i += CH) {
+      var part = bytes.subarray ? bytes.subarray(i, i + CH) : bytes.slice(i, i + CH);
+      bin += String.fromCharCode.apply(null, part);
+    }
+    return btoa(bin);
+  }
+  function apiError(r, fallback) {
+    return r.json().catch(function () { return {}; }).then(function (j) {
+      throw new Error(((j && j.message) ? j.message : fallback) + ' (HTTP ' + r.status + ')');
+    });
+  }
+  function payload() {
+    return { version: 2, updatedAt: new Date().toISOString(), records: records };
   }
 
-  // Statistics cards
+  function loadRemote(manual) {
+    if (typeof fetch !== 'function') {
+      setSyncMsg('This browser cannot fetch data.json. Built-in history is shown (read only).');
+      return;
+    }
+    var cfg = readCfg();
+    fetch('./data.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        var rs = d && d.records;
+        if (!Array.isArray(rs) || !rs.length || !rs.every(validRec)) throw new Error('invalid data.json');
+        if (dirty) {
+          setSyncMsg('Loaded expense/data.json from ' + repoLabel(cfg) + ', but your unsaved edits were kept in memory. Save to GitHub to publish them.');
+          return;
+        }
+        setRecords(rs, false);
+        lastSha = null;
+        render();
+        $('fMonth').value = nextMonth();
+        setSyncMsg('Loaded ' + records.length + ' months from expense/data.json in ' + repoLabel(cfg) + '. ' +
+          (connected ? 'Token is ready - you can save changes.' : 'Read only until a token is added.'));
+      })
+      .catch(function (e) {
+        setSyncMsg('Could not load expense/data.json (' + (e && e.message ? e.message : e) +
+          '). Showing built-in history. Nothing is stored in this browser.');
+      });
+  }
+
+  function saveToGitHub() {
+    if (busy) return;
+    var token = currentToken();
+    if (!token) {
+      toast('Add a token in GitHub sync first');
+      var card = $('syncCard');
+      if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (typeof fetch !== 'function') { toast('GitHub API is unavailable in this browser'); return; }
+    var cfg = readCfg(), api = apiUrl(cfg), hdr = authHeaders(token);
+    busy = true; updateBadge();
+    setSyncMsg('Saving ' + records.length + ' months to ' + repoLabel(cfg) + ' ...');
+
+    fetch(api + '?ref=' + cfg.branch + '&t=' + Date.now(), { headers: hdr, cache: 'no-store' })
+      .then(function (r) {
+        if (r.status === 404) return null;
+        if (!r.ok) return apiError(r, 'Could not read the current file');
+        return r.json();
+      })
+      .then(function (cur) {
+        var sha = cur && cur.sha;
+        if (dirty && lastSha && sha && sha !== lastSha) {
+          throw new Error('Remote data changed since your last save. Click Reload from GitHub first.');
+        }
+        var body = {
+          message: 'Update rental expense data (' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC)',
+          content: b64utf8(JSON.stringify(payload(), null, 2) + '\n'),
+          branch: cfg.branch
+        };
+        if (sha) body.sha = sha;
+        return fetch(api, {
+          method: 'PUT',
+          headers: { 'Authorization': hdr.Authorization, 'Accept': hdr.Accept,
+            'X-GitHub-Api-Version': hdr['X-GitHub-Api-Version'], 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        }).then(function (r2) {
+          if (!r2.ok) return apiError(r2, 'Could not write the file');
+          return r2.json();
+        });
+      })
+      .then(function (j) {
+        lastSha = (j && j.content && j.content.sha) || null;
+        connected = true; busy = false;
+        setDirty(false);
+        setSyncMsg('Saved to GitHub as a commit. Other visitors see it after the next Pages build (about 1 minute).');
+        toast('Saved ' + records.length + ' months to GitHub');
+      })
+      .catch(function (e) {
+        busy = false;
+        var msg = (e && e.message) ? e.message : String(e);
+        if (/401|403/.test(msg)) connected = false;
+        updateBadge();
+        setSyncMsg('Save failed: ' + msg);
+        toast('Save failed: ' + msg);
+      });
+  }
+
+  function verifyToken() {
+    var token = currentToken();
+    if (!token) { toast('Enter a token first'); return; }
+    if (typeof fetch !== 'function') { toast('GitHub API is unavailable'); return; }
+    var cfg = readCfg(), api = apiUrl(cfg);
+    setSyncMsg('Verifying token against ' + repoLabel(cfg) + ' ...');
+    fetch(api + '?ref=' + cfg.branch + '&t=' + Date.now(), { headers: authHeaders(token), cache: 'no-store' })
+      .then(function (r) {
+        if (r.ok) return r.json();
+        if (r.status === 401) throw new Error('Token rejected (401) - check it is valid and not expired');
+        if (r.status === 404) throw new Error('Not found (404) - check owner, repository, branch and token repository access');
+        if (r.status === 403) throw new Error('Forbidden (403) - token needs Contents: read and write on this repository');
+        return apiError(r, 'Verification failed');
+      })
+      .then(function (j) {
+        if (j && j.sha) lastSha = j.sha;
+        connected = true; updateBadge();
+        setSyncMsg('Token verified against ' + repoLabel(cfg) + '. Click Save to GitHub to commit changes.');
+        toast('Token verified - you can now save');
+      })
+      .catch(function (e) {
+        connected = false; updateBadge();
+        var msg = (e && e.message) ? e.message : String(e);
+        setSyncMsg('Verification failed: ' + msg);
+        toast('Verification failed: ' + msg);
+      });
+  }
+
+  function forgetToken() {
+    $('ghToken').value = '';
+    $('ghRemember').checked = false;
+    ghToken = '';
+    try { if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(TOKEN_KEY); }
+    catch (e) { /* ignore */ }
+    connected = false;
+    updateBadge();
+    toast('Token removed from this tab');
+  }
+
+  // ---- Rendering ------------------------------------------------------------
   function renderStats() {
     var total = 0, max = -Infinity, maxMonth = '—';
     for (var i = 0; i < records.length; i++) {
@@ -361,7 +614,6 @@
     $('stats').innerHTML = html;
   }
 
-  // Category chips
   function renderChips() {
     var last = records.length ? records[records.length - 1] : null;
     var html = '';
@@ -375,12 +627,10 @@
     $('chips').innerHTML = html;
   }
 
-  // Line chart (native SVG, no dependencies)
   function renderChart() {
     var wrap = $('chartWrap');
     var keys = CATS.filter(function (c) { return selected[c.key]; });
     var tip = $('chartTip');
-    // Keep the tooltip node, rebuild everything else
     var old = wrap.querySelector('svg');
     if (old) old.parentNode.removeChild(old);
     geom = null;
@@ -427,7 +677,6 @@
 
     var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H +
       '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Expense trends by category">';
-    // Grid + Y axis ticks
     for (var g = 0; g <= 5; g++) {
       var yv = ymin + (ymax - ymin) * g / 5;
       var yy = Y(yv);
@@ -436,17 +685,14 @@
       s += '<text x="' + (P.l - 9) + '" y="' + (yy + 4).toFixed(1) + '" text-anchor="end" font-size="10.5" fill="#8993a3" font-family="' +
         'ui-monospace,Consolas,monospace">' + axisFmt(yv) + '</text>';
     }
-    // Axes
     s += '<line x1="' + P.l + '" y1="' + P.t + '" x2="' + P.l + '" y2="' + (H - P.b) + '" stroke="#d3d9e2" stroke-width="1"/>';
     s += '<line x1="' + P.l + '" y1="' + (H - P.b) + '" x2="' + (W - P.r) + '" y2="' + (H - P.b) + '" stroke="#d3d9e2" stroke-width="1"/>';
-    // X axis labels
     var every = Math.ceil(n / 9);
     for (var i = 0; i < n; i++) {
       if (i % every !== 0 && i !== n - 1) continue;
       s += '<text x="' + X(i).toFixed(1) + '" y="' + (H - P.b + 19) + '" text-anchor="middle" font-size="10.5" fill="#8993a3" font-family="' +
         'ui-monospace,Consolas,monospace">' + esc(records[i].month) + '</text>';
     }
-    // Lines + data points
     for (var k = 0; k < keys.length; k++) {
       var c = keys[k], pts = [];
       for (var i2 = 0; i2 < n; i2++) pts.push(X(i2).toFixed(1) + ',' + Y(val(records[i2], c.key)).toFixed(1));
@@ -458,7 +704,6 @@
           '" stroke-width="2"><title>' + esc(records[i3].month + ' - ' + c.label + ' ¥' + fmt(v)) + '</title></circle>';
       }
     }
-    // Hover guide line
     s += '<line id="hoverLine" x1="0" y1="' + P.t + '" x2="0" y2="' + (H - P.b) +
       '" stroke="#b6c2d6" stroke-width="1" stroke-dasharray="4 4" style="display:none"/>';
     s += '</svg>';
@@ -501,7 +746,6 @@
     var l = $('hoverLine'); if (l) l.style.display = 'none';
   }
 
-  // Breakdown table
   function renderTable() {
     var html = '';
     for (var i = 0; i < records.length; i++) {
@@ -523,7 +767,6 @@
     $('tableCount').textContent = records.length + ' months';
   }
 
-  // Source bill reconciliation table
   function renderAudit() {
     var html = '';
     for (var i = 0; i < records.length; i++) {
@@ -543,11 +786,9 @@
     $('auditBody').innerHTML = html || '<tr><td colspan="5">No data</td></tr>';
   }
 
-  function render() {
-    renderStats(); renderChips(); renderChart(); renderTable(); renderAudit();
-  }
+  function render() { renderStats(); renderChips(); renderChart(); renderTable(); renderAudit(); }
 
-  // Form
+  // ---- Form -----------------------------------------------------------------
   function readForm() {
     function v(id) { var el = $(id); return el.value === '' ? 0 : n2(el.value); }
     function opt(id) { var el = $(id); return el.value === '' ? null : n2(el.value); }
@@ -588,19 +829,19 @@
     $('formMode').textContent = 'Editing ' + month;
     $('btnSave').textContent = 'Update ' + month;
     $('btnCancel').style.display = '';
-    $('formCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if ($('formCard').scrollIntoView) $('formCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  // Import / export
+  // ---- Import / export (files, never browser storage) -----------------------
   function doExport() {
-    var blob = new Blob([JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), records: records }, null, 2)],
-      { type: 'application/json;charset=utf-8' });
+    var text = JSON.stringify(payload(), null, 2) + '\n';
+    var blob = new Blob([text], { type: 'application/json;charset=utf-8' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
-    a.href = url; a.download = 'expense-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.href = url; a.download = 'data.json';
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-    toast('Exported ' + records.length + ' months');
+    toast('Downloaded data.json - commit it to expense/ to publish');
   }
   function doImport(file) {
     var fr = new FileReader();
@@ -609,19 +850,15 @@
         var d = JSON.parse(fr.result);
         var rs = Array.isArray(d) ? d : (d && d.records);
         if (!Array.isArray(rs) || !rs.length || !rs.every(validRec)) throw new Error('Invalid format');
-        save(rs.map(function (r) {
-          return { month: r.month, water: n2(r.water), electric: n2(r.electric), gas: n2(r.gas),
-            property: n2(r.property), rent: n2(r.rent),
-            bundle: r.bundle == null ? null : n2(r.bundle), declared: r.declared == null ? null : n2(r.declared),
-            note: r.note || '' };
-        }));
-        clearForm(); render(); toast('Imported ' + records.length + ' months');
+        setRecords(rs, true);
+        clearForm(); $('fMonth').value = nextMonth(); render();
+        toast('Imported ' + records.length + ' months - save to GitHub to publish');
       } catch (e) { toast('Import failed: ' + e.message); }
     };
     fr.readAsText(file, 'utf-8');
   }
 
-  // Events
+  // ---- Events ---------------------------------------------------------------
   $('chips').addEventListener('click', function (e) {
     var b = e.target.closest('.chip'); if (!b) return;
     var k = b.getAttribute('data-key');
@@ -648,10 +885,10 @@
     if (t.getAttribute('data-edit')) setEdit(t.getAttribute('data-edit'));
     else if (t.getAttribute('data-del')) {
       var m = t.getAttribute('data-del');
-      if (confirm('Delete the record for ' + m + '?')) {
-        save(records.filter(function (r) { return r.month !== m; }));
+      if (confirm('Delete the record for ' + m + '? (Save to GitHub to persist.)')) {
+        setRecords(records.filter(function (r) { return r.month !== m; }), true);
         if (editing === m) clearForm();
-        render(); toast('Deleted ' + m);
+        render(); toast('Deleted ' + m + ' - unsaved');
       }
     }
   });
@@ -661,9 +898,9 @@
     if (!/^\d{4}-\d{2}$/.test(r.month)) { toast('Please select a valid month'); return; }
     var exists = records.some(function (x) { return x.month === r.month; });
     var next = records.filter(function (x) { return x.month !== r.month; });
-    next.push(r); save(next);
+    next.push(r); setRecords(next, true);
     clearForm(); $('fMonth').value = nextMonth(); render();
-    toast(exists ? 'Updated ' + r.month : 'Added ' + r.month + ' - total ¥' + fmt(sum(r)));
+    toast((exists ? 'Updated ' : 'Added ') + r.month + ' - unsaved, click Save to GitHub');
   });
   $('btnCancel').addEventListener('click', function () { clearForm(); $('fMonth').value = nextMonth(); });
   $('btnExport').addEventListener('click', doExport);
@@ -673,21 +910,42 @@
     this.value = '';
   });
   $('btnReset').addEventListener('click', function () {
-    if (confirm('This clears everything currently entered and restores the 2026-06 to 2026-11 history. Continue?\n(Export a backup first if needed.)')) {
-      save(JSON.parse(JSON.stringify(SEED)));
-      clearForm(); $('fMonth').value = nextMonth(); render(); toast('History restored');
+    if (confirm('This replaces the in-memory view with the 2026-06 to 2026-11 history. Continue?\nClick Save to GitHub afterwards to publish it.')) {
+      setRecords(clone(SEED), true);
+      clearForm(); $('fMonth').value = nextMonth(); render();
+      toast('History restored in memory - save to GitHub to publish');
     }
   });
+
+  $('btnSaveGh').addEventListener('click', saveToGitHub);
+  $('btnVerify').addEventListener('click', verifyToken);
+  $('btnReload').addEventListener('click', function () { loadRemote(true); });
+  $('btnForget').addEventListener('click', forgetToken);
+  $('ghToken').addEventListener('input', applyToken);
+  $('ghRemember').addEventListener('change', applyToken);
 
   var rt;
   window.addEventListener('resize', function () {
     clearTimeout(rt); rt = setTimeout(function () { renderChart(); }, 160);
   });
+  window.addEventListener('beforeunload', function (e) {
+    if (!dirty) return;
+    e.preventDefault(); e.returnValue = '';
+  });
 
-  // Init
-  save(load());
+  // ---- Init -----------------------------------------------------------------
+  try {
+    var saved = (typeof sessionStorage !== 'undefined') ? sessionStorage.getItem(TOKEN_KEY) : null;
+    if (saved) { $('ghToken').value = saved; $('ghRemember').checked = true; ghToken = saved; }
+  } catch (e) { /* storage unavailable */ }
+
+  // Instant baseline render (also works offline), then refresh from GitHub.
+  setRecords(clone(SEED), false);
   $('fMonth').value = nextMonth();
   render();
+  updateBadge();
+  setSyncMsg('Built-in history shown. Loading expense/data.json from GitHub ...');
+  loadRemote(false);
 })();
 </script>
 </body>

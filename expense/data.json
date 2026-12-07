@@ -1,0 +1,72 @@
+{
+  "version": 2,
+  "updatedAt": "2026-12-07T14:33:00+08:00",
+  "records": [
+    {
+      "month": "2026-06",
+      "water": 26.54,
+      "electric": 82.38,
+      "gas": 3.45,
+      "property": 299.20,
+      "rent": 1600.00,
+      "bundle": 325.74,
+      "declared": 2011.57,
+      "note": "Property: 2026-07 fee; water/common: 5.26-6.25; electricity paid 2026-07-06; gas paid 2026-08-04 (3.45, small, assigned to this month)"
+    },
+    {
+      "month": "2026-07",
+      "water": 20.85,
+      "electric": 28.07,
+      "gas": 0,
+      "property": 299.20,
+      "rent": 1600.00,
+      "bundle": 320.05,
+      "declared": 1948.12,
+      "note": "Property: 2026-08 fee; common-area: 6.26-7.25; electricity paid 2026-08-04; no new gas bill (3.45 already assigned to Jun)"
+    },
+    {
+      "month": "2026-08",
+      "water": 25.96,
+      "electric": 96.32,
+      "gas": 27.60,
+      "property": 299.20,
+      "rent": 1600.00,
+      "bundle": 325.16,
+      "declared": 2049.08,
+      "note": "Property: 2026-09 fee; water/common: 7.26-8.25; electricity paid 2026-09-10; gas invoice 8 m3, issued 2026-10-04"
+    },
+    {
+      "month": "2026-09",
+      "water": 29.31,
+      "electric": 168.15,
+      "gas": 0,
+      "property": 299.20,
+      "rent": 1600.00,
+      "bundle": 328.51,
+      "declared": 2096.66,
+      "note": "Property: 2026-10 fee; water/common: 8.26-9.25; electricity paid 2026-10-09; no new gas bill (27.60 already assigned to Aug)"
+    },
+    {
+      "month": "2026-10",
+      "water": 37.39,
+      "electric": 170.93,
+      "gas": 0,
+      "property": 299.20,
+      "rent": 1600.00,
+      "bundle": 336.59,
+      "declared": 2107.52,
+      "note": "Property: 2026-11 fee; water/common: 9.26-10.25; electricity paid 2026-11-09; no new gas bill"
+    },
+    {
+      "month": "2026-11",
+      "water": 35.36,
+      "electric": 109.46,
+      "gas": 86.25,
+      "property": 299.20,
+      "rent": 1600.00,
+      "bundle": 334.56,
+      "declared": 2130.27,
+      "note": "Property: Dec bill (handwritten receipt total 2130, 0.27 below 2130.27 due to rounding); electricity paid 2026-12-04; gas 25 m3, Dec bill"
+    }
+  ]
+}
