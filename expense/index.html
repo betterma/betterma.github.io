@@ -244,15 +244,16 @@
   <div class="card">
     <div class="card-hd">
       <h2>Trends by category</h2>
-      <span class="sub">Click categories to compare · hover for that month's figures</span>
+      <span class="sub">Every point shows its value · hover for a month's breakdown</span>
     </div>
     <div class="card-bd">
       <div class="chips" id="chips"></div>
       <div class="chart-tools">
         <label><input type="checkbox" id="yZero"> Y axis from 0</label>
+        <label><input type="checkbox" id="showValues" checked> Show values on points</label>
         <button class="linkbtn" id="btnAll">Select all</button>
         <button class="linkbtn" id="btnOnlyTotal">Total only</button>
-        <span>Water, electricity and gas are much smaller than rent and get flattened on a shared scale - view them individually for detail.</span>
+        <span>Point labels are amounts in ¥. Water, electricity and gas are much smaller than rent and get flattened on a shared scale - view them individually for detail. With many lines selected, untick the labels if it gets crowded.</span>
       </div>
       <div class="chart-wrap" id="chartWrap">
         <div class="chart-tip" id="chartTip"></div>
@@ -298,6 +299,7 @@
         <li>Any add, edit, delete, import or reset changes only the in-memory view. The status badge turns to <b>UNSAVED CHANGES</b> and the page warns you before you close the tab. Click <b>Save to GitHub</b> to commit it, or <b>Download data.json</b> to commit the file by hand.</li>
         <li>No records are bundled with this page. It renders an empty sheet immediately and then loads whatever is in <code>expense/data.json</code>; if that file cannot be read, the empty sheet stays so you can still type. <b>Clear all</b> empties the in-memory view - save it to publish an empty data file.</li>
         <li>The chart shows Total by default. Categories can be combined; ticking Y axis from 0 switches to a shared absolute scale, while leaving it unticked scales to the selected categories' range, which makes small utility fluctuations visible.</li>
+        <li>Every data point carries a permanent numeric label (amounts in ¥, two decimals). Labels are tinted to match their line, outlined in white so they stay readable over gridlines, and shifted up or down automatically when they would collide. Untick <b>Show values on points</b> to hide them.</li>
         <li>The chart is drawn with native SVG and has no external dependencies. The GitHub API is used only when you verify, reload or save.</li>
         <li>This page lives in a public repository, so all amounts in <code>data.json</code> are publicly visible along with the source. If you would rather keep them private, this is not the right storage - use a private repository and a server-side function instead.</li>
       </ul>
@@ -331,6 +333,7 @@
   var records = [];
   var selected = { total: true };
   var yZero = false;
+  var showValues = true;
   var editing = null;
   var geom = null;
   var dirty = false;
@@ -351,6 +354,7 @@
     if (Math.abs(v) >= 100) return '¥' + Math.round(v).toLocaleString('en-US');
     return '¥' + (Math.round(v * 10) / 10).toFixed(1);
   }
+  function labelFmt(v) { return n2(v).toFixed(2); }
   function sum(r) {
     var t = 0;
     for (var i = 0; i < FIELDS.length; i++) t += n2(r[FIELDS[i]]);
@@ -614,10 +618,49 @@
     $('chips').innerHTML = html;
   }
 
+  // Permanent value labels for every plotted point. Each label is tinted to its
+  // line and outlined in white; candidate vertical offsets are tried in order so
+  // labels from overlapping series do not cover each other.
+  function valueLabels(labels, W, bottom) {
+    var placed = [], out = '';
+    // Alternate above / below the point; enough upward slots for all six series
+    // when small categories bunch together near the bottom of a 0-based axis.
+    var offsets = [-9, 15, -21, 27, -33, 39, -45, 51, -57, 63, -69, 75, -81, 87, -93, 99];
+    for (var i = 0; i < labels.length; i++) {
+      var L = labels[i];
+      var w = L.text.length * 5.7 + 3;
+      // Keep the whole label inside the viewBox (the first / last point sits close to an edge).
+      var tx = Math.max(3 + w / 2, Math.min(W - 3 - w / 2, L.x));
+      var anchor = 'middle', x1 = tx - w / 2, x2 = tx + w / 2;
+      var by = null;
+      for (var o = 0; o < offsets.length; o++) {
+        var cand = L.y + offsets[o];
+        if (cand - 9 < 2 || cand + 2 > bottom) continue;
+        var box = { x1: x1, x2: x2, y1: cand - 9, y2: cand + 2 };
+        var clash = false;
+        for (var p = 0; p < placed.length; p++) {
+          var q = placed[p];
+          if (box.x1 < q.x2 && box.x2 > q.x1 && box.y1 < q.y2 && box.y2 > q.y1) { clash = true; break; }
+        }
+        if (!clash) { by = cand; placed.push(box); break; }
+      }
+      if (by === null) {
+        by = Math.max(11, Math.min(bottom - 2, L.y - 9));
+        placed.push({ x1: x1, x2: x2, y1: by - 9, y2: by + 2 });
+      }
+      out += '<text class="pt-val" x="' + tx.toFixed(1) + '" y="' + by.toFixed(1) + '" text-anchor="' + anchor +
+        '" pointer-events="none" font-size="9.5" font-weight="600" font-family="ui-monospace,Consolas,monospace" fill="' + L.color +
+        '" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke fill">' +
+        L.text + '</text>';
+    }
+    return out;
+  }
+
   function renderChart() {
     var wrap = $('chartWrap');
     var keys = CATS.filter(function (c) { return selected[c.key]; });
     var tip = $('chartTip');
+    var labels = [];
     var old = wrap.querySelector('svg');
     if (old) old.parentNode.removeChild(old);
     geom = null;
@@ -687,10 +730,13 @@
         '" stroke-width="' + (c.key === 'total' ? 2.8 : 2.2) + '" stroke-linejoin="round" stroke-linecap="round"/>';
       for (var i3 = 0; i3 < n; i3++) {
         var v = val(records[i3], c.key);
-        s += '<circle cx="' + X(i3).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="3.4" fill="#fff" stroke="' + c.color +
+        var cx = X(i3), cy = Y(v);
+        s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="3.4" fill="#fff" stroke="' + c.color +
           '" stroke-width="2"><title>' + esc(records[i3].month + ' - ' + c.label + ' ¥' + fmt(v)) + '</title></circle>';
+        if (showValues) labels.push({ x: cx, y: cy, text: labelFmt(v), color: c.color });
       }
     }
+    if (showValues) s += valueLabels(labels, W, H - P.b - 2);
     s += '<line id="hoverLine" x1="0" y1="' + P.t + '" x2="0" y2="' + (H - P.b) +
       '" stroke="#b6c2d6" stroke-width="1" stroke-dasharray="4 4" style="display:none"/>';
     s += '</svg>';
@@ -858,6 +904,7 @@
     renderChips(); renderChart();
   });
   $('yZero').addEventListener('change', function () { yZero = this.checked; renderChart(); });
+  $('showValues').addEventListener('change', function () { showValues = this.checked; renderChart(); });
   $('btnAll').addEventListener('click', function () {
     selected = {}; for (var i = 0; i < CATS.length; i++) selected[CATS[i].key] = true;
     renderChips(); renderChart();
