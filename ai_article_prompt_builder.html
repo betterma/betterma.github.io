@@ -24,7 +24,7 @@ textarea{width:100%;min-height:490px;resize:vertical;border:1px solid var(--line
 <header>
 <div class="tag">PROMPT BUILDER · VERSION 2.0</div>
 <h1>AI文章改写提示词生成器</h1>
-<p class="sub">这次把图片当作不可移动的锚点：网页先识别、列清单，再把图片保护规则和原文一起复制给 AI。</p>
+<p class="sub">把图片当作不可移动的锚点：网页先识别图片并核对数量，再把「原位嵌入、源码逐字保留」等硬性规则和原文一起复制给 AI，不生成图片清单。</p>
 </header>
 <div class="grid">
 <section class="panel">
@@ -40,7 +40,7 @@ textarea{width:100%;min-height:490px;resize:vertical;border:1px solid var(--line
 <span class="stat">继续阅读 <strong id="continue">未发现</strong></span>
 </div>
 <div id="alert" class="statusbox warn">请先粘贴文章。网页会自动扫描图片代码。</div>
-<div class="head"><h2>图片清单</h2><span class="small">按原文出现顺序</span></div>
+<div class="head"><h2>图片核对</h2><span class="small">按原文顺序 · 仅本地显示，不写入提示词</span></div>
 <div id="imageList" class="list"><div class="small">尚未识别到图片。</div></div>
 <div class="actions">
 <button class="primary" id="copy">复制完整提示词</button>
@@ -50,7 +50,7 @@ textarea{width:100%;min-height:490px;resize:vertical;border:1px solid var(--line
 <p class="note">隐私说明：所有识别和组合都在当前浏览器本地完成，不会上传或保存你的文章。</p>
 </section>
 <section class="panel">
-<div class="head"><h2>02 / 最终提示词预览</h2><span class="small">固定规则 + 图片清单 + 原文</span></div>
+<div class="head"><h2>02 / 最终提示词预览</h2><span class="small">固定规则 + 原位图片 + 原文</span></div>
 <div class="preview" id="preview">粘贴原文后，这里会显示完整提示词。</div>
 </section>
 </div>
@@ -80,18 +80,20 @@ function scanImages(text){
   results.sort((a,b)=>a.index-b.index);
   return results;
 }
-function buildInventory(){
-  return foundImages.map((im,i)=>{
-    const before=source.value.slice(0,im.index);
-    const line=before.split(/\r\n|\r|\n/).length;
-    return `${i+1}. 第${line}行附近｜图片标题（alt）：${im.alt || '（空）'}｜URL：${im.url}｜原始语法：${im.syntax==='standard'?'标准 Markdown':'被反斜杠转义的 Markdown'}`;
-  }).join('\n');
-}
 function prompt(){
   const raw=source.value;
-  const inventory=buildInventory();
-  const hasImages=foundImages.length>0;
+  const n=foundImages.length;
+  const hasImages=n>0;
   return `你是一名资深中文内容编辑。请按照以下标准，对我提供的文章进行完整改写、扩写和 Markdown 整理，最终输出可直接用于微信公众号发布的文章。
+
+■■■【最高优先级 · 以下 5 条极为重要，必须逐条严格遵守；违反任意一条即视为本次输出不合格，必须重做】■■■
+1. 本次原文共有 ${n} 张图片，必须全部直接嵌入文章原来的位置：图片代码就写在它原本所属的那段文字处，不得集中到文末、不得另起一节、不得用占位符或文字说明代替。
+2. 图片源代码逐字保留，不做任何修改：整段图片代码（感叹号、方括号、圆括号、alt 文字、URL、引号与 title、反斜杠、大小写、空格、换行）必须原样照抄，一个字符都不能改；不得统一格式、不得重写或删改 alt、不得修改或重新编码 URL、不得把 Markdown 图片改成 HTML 标签或普通链接。
+3. 正文继续使用最新的四种重点标注格式，沿用该最新规范，不得自行增减标注类型或更换标记符号。
+4. 不单独列图片清单：不要在正文前后、文末或任何位置输出图片清单、图片索引、编号列表或核对表；图片只能以「嵌在原文位置的那段源代码」这一种形式出现。
+5. 不改变图片顺序：${n} 张图片的先后顺序与原文完全一致，不得交换、重排、合并、拆分或漏掉任何一张。
+
+以上 5 条优先于下文所有规则；若与下文任何描述冲突，一律以这 5 条为准。请再次确认：这几点非常重要。
 
 【一、正文改写】
 1. 对全文进行实质性改写，不照搬原句，也不要只做同义词替换。
@@ -101,30 +103,29 @@ function prompt(){
 5. 不得编造事实、数据、引语或来源；存疑内容必须审慎表述。
 6. 原有小标题、段落层次和叙事脉络尽量保留。正文可润色、扩写，但不要删减主要内容。
 
-【二、图片是不可移动的固定锚点（最高优先级）】
-${hasImages ? `本次原文共识别到 ${foundImages.length} 张图片。下面的图片清单是核对依据，必须逐张保留：\n${inventory}` : `网页没有识别到标准 Markdown 图片代码。请不要声称已经保留图片。如果原文实际有图片但未显示为 Markdown 图片代码，请明确提醒我重新粘贴包含图片源码的原文。`}
-1. 图片必须逐张保留，数量必须与上方清单完全一致；不得遗漏、增加、替换或自行搜索图片。
-2. 每张图片的 alt 标题和 URL 必须与清单逐字一致，不得改字、改链接、截断或重新编码 URL。
-3. 所有图片统一输出为格式：![图片标题](原始URL "")
-4. 图片在原文中的先后顺序必须完全不变。
-5. 图片的位置是固定锚点：只允许改写图片之间的正文，不得把图片移动到其他段落、其他事件或文末。每张图片仍须位于原文相同的前后文位置，也就是保持图片前后的内容区块关系不变。
-6. 不得将图片代码改成普通链接、文字说明、占位符或 HTML 图片标签。
-7. 不得因为扩写、调整段落或重组叙述而移动图片。若确实无法判断某张图片对应哪段文字，宁可保留原位置，也不要猜测。
-8. 图片代码应单独成行，图片前后保留适当空行。
+【二、图片是不可移动的固定锚点】
+${hasImages ? `本次原文共识别到 ${n} 张图片，全部位于下方原文之中。原文里的图片代码本身就是唯一依据，不需要也不允许另行建立清单。` : `网页没有识别到标准 Markdown 图片代码。请不要声称已经保留图片。如果原文实际有图片但未显示为 Markdown 图片代码，请明确提醒我重新粘贴包含图片源码的原文。`}
+1. 图片必须逐张保留，数量为 ${n} 张，不得遗漏、增加、替换或自行搜索图片。
+2. 图片是固定锚点：只允许改写图片之间的正文，图片代码本身原样保留在原来的位置，前后文区块关系不变。
+3. 图片在原文中的先后顺序必须完全不变，不得交换、重排、合并或拆分。
+4. 不得将图片代码改成普通链接、文字说明、占位符、HTML 图片标签，也不得改变它所在行的换行与空行关系。
+5. 不得因为扩写、调整段落或重组叙述而移动图片。若确实无法判断某张图片对应哪段文字，宁可保留原位置，也不要猜测。
+6. 不得输出任何形式的图片清单、图片编号或核对表；也不要在文章末尾附加图片说明。
 
 【三、格式与特殊内容】
-1. 适量加粗人物、关键事件、重要观点和有感染力的情绪表达，不要整段加粗或满屏粗体。
+1. 正文继续使用最新的四种重点标注格式，沿用该最新规范；适量标注人物、关键事件、重要观点和有感染力的情绪表达，不要整段标注或满屏标注。
 2. 原文中的“继续阅读”必须原样保留，保持其在文章中的位置，不得删除、改写或挪到无关位置。
 3. 原文中的链接、引用、特殊文字和有意义的格式尽量保留。
 4. 直接输出完整文章，不要解释修改思路，不要输出执行过程或自我评价。
 
 【四、输出前强制自检】
 请在内部逐项核对后再输出：
-- 图片数量：输出必须为 ${foundImages.length} 张，与清单一致。
-- 图片 URL：逐张与清单对照，完全一致。
-- 图片 alt 标题：逐张与清单对照，完全一致。
-- 图片顺序：与清单一致。
-- 图片位置：每张图仍处于原文对应的前后文区块，不得移位。
+- 图片数量：输出必须为 ${n} 张，与原文一致，一张不多一张不少。
+- 图片源代码：逐张与原文对照，逐字一致，没有任何改动。
+- 图片位置：每张图仍直接嵌在原文原来的位置，没有集中到文末或另起一节。
+- 图片顺序：与原文完全一致。
+- 图片清单：输出中不存在任何图片清单、索引或核对表。
+- 正文标注：使用了最新的四种重点标注格式，规范未变。
 - “继续阅读”：若原文存在，输出中必须原样存在。
 - 正文：主要事实、事件、人物关系和观点没有遗漏。
 不要在文章末尾附加自检报告；直接给我完整文章。
@@ -152,7 +153,7 @@ function update(){
   if(!foundImages.length) list.innerHTML='<div class="small">尚未识别到图片。请确认粘贴内容中包含形如 ![标题](https://...) 的图片源码，而不只是图片标题或图片预览。</div>';
   const escaped=(text.match(/!\[[^\]]*\]\\\(/g)||[]).length;
   let cls='warn',msg='尚未识别到图片代码。若原文应该有图片，请检查复制来源是否把图片转换成了普通文字。';
-  if(foundImages.length){cls='ok';msg=`已识别 ${foundImages.length} 张图片，已生成逐张核对清单。图片顺序和原文位置将作为固定锚点写入提示词。`;}
+  if(foundImages.length){cls='ok';msg=`已识别 ${foundImages.length} 张图片。提示词要求：原位嵌入、源代码逐字保留、不列清单、顺序不变。`;}
   if(escaped){cls='warn';msg+=` 另外检测到疑似被反斜杠转义的图片语法（${escaped}处），请留意原始粘贴内容。`;}
   if(!text.trim()){cls='warn';msg='请先粘贴文章。网页会自动扫描图片代码。'}
   $('alert').className='statusbox '+cls;$('alert').textContent=msg;
@@ -163,7 +164,7 @@ source.addEventListener('input',update);
 $('copy').addEventListener('click',async()=>{
   if(!source.value.trim()){ $('feedback').textContent='请先粘贴文章原文。';source.focus();return; }
   const value=prompt();
-  try{await navigator.clipboard.writeText(value);$('feedback').textContent=`已复制完整提示词。当前识别到 ${foundImages.length} 张图片；请确认图片清单数量与原文一致。`;}
+  try{await navigator.clipboard.writeText(value);$('feedback').textContent=`已复制完整提示词。当前识别到 ${foundImages.length} 张图片；请确认数量与原文一致。`;}
   catch(e){
     const t=document.createElement('textarea');t.value=value;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();
     const ok=document.execCommand('copy');t.remove();$('feedback').textContent=ok?'已复制完整提示词。':'自动复制失败，请手动选中右侧预览内容复制。';
