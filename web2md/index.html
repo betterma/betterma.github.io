@@ -53,6 +53,7 @@
   .drop:empty:before { content: attr(data-placeholder); color: var(--muted); }
   .drop:focus { border-color: var(--accent); background: #fff; }
   .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop .pasted { color: var(--accent); font-size: 12.5px; }
 
   .row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-top: 13px; }
   .btn { font: 500 13px/1 var(--sans); padding: 9px 15px; border-radius: 7px; border: 1px solid var(--line-strong); background: #fff; color: var(--ink); cursor: pointer; }
@@ -81,6 +82,10 @@
   .diag dd { font-family: var(--mono); word-break: break-all; color: var(--ink-2); }
   .diag dd.hi { color: var(--accent); }
   .diag dd.bad { color: var(--danger); }
+  .diag pre { grid-column: 1 / -1; margin-top: 8px; white-space: pre-wrap; word-break: break-all;
+    font: 11px/1.6 var(--mono); color: var(--ink-2); background: #fff;
+    border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; max-height: 150px; overflow: auto; }
+  .diag .cap { grid-column: 1 / -1; color: var(--muted); font-size: 11px; margin-top: 6px; }
 
   .opts { display: flex; flex-wrap: wrap; gap: 10px 22px; }
   .opts label { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
@@ -158,6 +163,7 @@
          data-placeholder="在这里按 Ctrl+V 粘贴网页上复制的图文内容，或把 .html 文件拖进来…"></div>
     <div class="row">
       <button class="btn" id="btnReadClip">读取剪贴板</button>
+      <button class="btn ghost" id="btnCopyDiag">复制诊断信息</button>
       <button class="btn ghost" id="btnCopyUrl">复制本页网址</button>
       <button class="btn ghost" id="btnDemo">载入示例</button>
       <button class="btn ghost" id="btnClear">清空</button>
@@ -215,10 +221,11 @@
     <h2>怎么用 / 为什么需要这个页面</h2>
     <ol>
       <li>在新闻网页按 <strong>Ctrl+A / Ctrl+C</strong> 全选复制，回到本页 <strong>Ctrl+V</strong>。浏览器复制时剪贴板里同时有 <code>text/html</code>（带 <code>&lt;img&gt;</code>）和 <code>text/plain</code>（只有文字）；普通的 Markdown 编辑器只读纯文本，所以图片会变成一串 alt 文字或直接消失。</li>
-      <li>本页读 <code>text/html</code>，能识别 <code>data-src</code>、<code>data-original</code>、懒加载属性、<code>srcset</code>（自动挑最大尺寸）、<code>&lt;picture&gt;</code>，并过滤 1×1 占位图。相对路径的图片地址，在「高级」里填上来源网址即可补全。</li>
+      <li>本页读 <code>text/html</code>：会自动扫描 img 的<strong>每一个属性</strong>（未知 <code>data-*</code> 懒加载也能识别）、<code>srcset</code>、<code>&lt;picture&gt;</code>、<code>&lt;noscript&gt;</code> 回退、CSS <code>background-image</code>、包裹图片的 <code>&lt;a href&gt;</code>，并过滤 1×1 占位图。若 DOM 里一张都没取到，还会从原始 HTML 兜底捞图，避免只剩纯文本。相对路径的图片地址，在「高级」里填上来源网址即可补全。</li>
       <li>检查下方预览和图片清单，确认图片都在，然后点 <strong>复制 Markdown</strong>，粘到「公众号排版」工具里。编辑器会把 <code>![](https://…)</code> 里的图片交给已配置的图床转存；没配图床则保留原外链。</li>
       <li>图片仍是<strong>外链</strong>：部分网站有防盗链，预览里可能不显示，但地址是有效的。正式发公众号前建议配好图床，让图片转存到自己的存储。</li>
       <li>粘贴后会出现「本次粘贴诊断」：若 <code>text/html</code> 为空，说明当前环境没把富文本交给网页（应用内预览面板很常见），请点「复制本页网址」改用 Chrome / Edge 打开，或改走 HTML 源码 / .html 文件。纯文本里若带图片链接，页面也会尽量提取成 <code>![](…)</code>。</li>
+      <li>诊断区还会显示<strong>原始 <code>&lt;img&gt;</code> 标签原文</strong>和本次<strong>实际提取结果</strong>。如果图片仍然丢失，点「复制诊断信息」把整段发我，就能精准定位是哪种写法没被覆盖。</li>
       <li>本页是纯静态页面，不上传、不保存任何内容，全部转换都在浏览器里完成；也没有外部脚本或字体依赖。在本页任意位置 Ctrl+V 都会重新转换，只有「来源网址」和「HTML 源码」两个输入框保留原生粘贴。</li>
     </ol>
   </section>
@@ -233,7 +240,15 @@
   var VERSION = 1;
   var LAZY_ATTRS = [
     'data-src', 'data-original', 'data-lazy-src', 'data-lazyload',
-    'data-actualsrc', 'data-echo', 'data-url', 'data-original-src', 'data-ks-lazyload'
+    'data-actualsrc', 'data-echo', 'data-url', 'data-original-src', 'data-ks-lazyload',
+    'data-real-src', 'data-full-src', 'data-big-src', 'data-large-src', 'data-zoom-src',
+    'data-img-src', 'data-img-url', 'data-image', 'data-pic', 'data-path', 'data-origin',
+    'data-cdn', 'data-thumb', 'data-full', 'data-large', 'data-zoom', 'data-defer',
+    'data-lazy', 'data-loadsrc', 'data-echo-src', 'data-original-url', 'data-file',
+    'data-href', 'zoomfile', 'file', 'src2', 'src1', 'original', 'lay-src', 'data-backsrc'
+  ];
+  var SRCSET_ATTRS = [
+    'srcset', 'data-srcset', 'data-original-set', 'data-lazy-srcset', 'data-srcset-original'
   ];
   var SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, IFRAME: 1, SVG: 1, CANVAS: 1, BUTTON: 1, FORM: 1, INPUT: 1, SELECT: 1, TEXTAREA: 1, VIDEO: 1, AUDIO: 1 };
   var BLOCK = {
@@ -271,11 +286,16 @@
   function forceHttps(u, o) {
     return (o.https && /^http:\/\//i.test(u)) ? 'https://' + u.slice(7) : u;
   }
+  function decodeEnt(s) {
+    return String(s == null ? '' : s)
+      .replace(/&amp;/gi, '&').replace(/&quot;/gi, '"').replace(/&#0?39;/g, "'")
+      .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>');
+  }
   function absolute(raw, base, o) {
     if (!raw) return '';
-    raw = String(raw).trim();
+    raw = decodeEnt(String(raw).trim());
     if (!raw) return '';
-    if (/^(javascript|vbscript|file|about|chrome|blob):/i.test(raw)) return '';
+    if (/^(javascript|vbscript):/i.test(raw)) return '';
     if (/^https?:\/\//i.test(raw)) return forceHttps(raw, o);
     if (/^\/\//.test(raw)) return forceHttps('https:' + raw, o);
     if (/^data:/i.test(raw)) return raw;
@@ -284,13 +304,27 @@
     return raw;
   }
   function noteUrl(u, stat) {
-    if (u && !/^(https?:\/\/|data:)/i.test(u)) stat.relative++;
+    if (!u) return u;
+    if (/^(file|blob|about|chrome):/i.test(u)) stat.unsupported++;
+    else if (!/^(https?:\/\/|data:)/i.test(u)) stat.relative++;
     return u;
   }
   function isPlaceholder(u) {
     if (!u) return true;
-    if (/^data:/i.test(u)) return u.length < 200;
+    if (/^data:/i.test(u)) {
+      if (/^data:image\/(gif|png);base64,R0lGOD/i.test(u)) return true;
+      return u.length < 200;
+    }
     return /\/(blank|spacer|placeholder|pixel|1x1|loading|lazy|default)[^\/]*\.(gif|png|jpe?g|webp)/i.test(u);
+  }
+  function looksLikeImage(u) {
+    return /^data:image\//i.test(u) ||
+      /\.(jpe?g|png|gif|webp|bmp|svg|avif)(\?|#|$)/i.test(u) ||
+      /(wx_fmt=|qpic\.cn|mmbiz|upyun|aliyuncs|myqcloud|image\.|img\d*\.|\/image\/|\/img\/)/i.test(u);
+  }
+  function urlFromCss(s) {
+    var m = String(s || '').match(/url\(\s*(['"]?)([^'")]+)\1\s*\)/i);
+    return m ? decodeEnt(m[2].trim()) : '';
   }
   function bestFromSrcset(s, base, o) {
     if (!s) return '';
@@ -309,23 +343,100 @@
     }
     return best;
   }
+  // Collect every attribute value that could carry an image URL, then try them in
+  // priority order. Real-world lazy loaders use dozens of custom attributes, CSS
+  // backgrounds and <a href> wrappers, so a fixed attribute list is never enough.
   function imageUrl(img, base, o, stat) {
-    var i, v;
-    for (i = 0; i < LAZY_ATTRS.length; i++) {
-      v = absolute(img.getAttribute(LAZY_ATTRS[i]), base, o);
-      if (v && !isPlaceholder(v)) return noteUrl(v, stat);
+    var i, v, cands = [], known = Object.create(null);
+    function add(x) { if (x) cands.push(decodeEnt(String(x).trim())); }
+
+    for (i = 0; i < LAZY_ATTRS.length; i++) add(img.getAttribute(LAZY_ATTRS[i]));
+
+    var ss = [];
+    for (i = 0; i < SRCSET_ATTRS.length; i++) {
+      v = img.getAttribute(SRCSET_ATTRS[i]);
+      if (v) ss.push(v);
     }
-    var ss = img.getAttribute('srcset') || '';
-    if (!ss && img.closest) {
-      var pic = img.closest('picture');
-      var src = pic && pic.querySelector && pic.querySelector('source[srcset]');
-      if (src) ss = src.getAttribute('srcset') || '';
+    // <picture> may hold several <source> elements; prefer the largest candidate.
+    var p = img.parentNode, hops = 0;
+    while (p && hops < 3) {
+      if (p.nodeName === 'PICTURE' && p.querySelectorAll) {
+        var srcs = p.querySelectorAll('source');
+        for (i = 0; i < srcs.length; i++) {
+          v = srcs[i].getAttribute('srcset') || srcs[i].getAttribute('data-srcset') || srcs[i].getAttribute('src');
+          if (v) ss.push(v);
+        }
+      }
+      p = p.parentNode; hops++;
     }
-    v = bestFromSrcset(ss, base, o);
-    if (v) return noteUrl(v, stat);
-    v = absolute(img.getAttribute('src'), base, o);
-    if (isPlaceholder(v)) return '';
-    return noteUrl(v, stat);
+    if (ss.length) {
+      var best = bestFromSrcset(ss.join(','), base, o);
+      if (best) { cands.unshift(best); known[best] = 1; }
+    }
+
+    add(img.getAttribute('src'));
+
+    // Generic sweep of every attribute (catches unknown data-* / encoded urls).
+    var TEXT_ATTRS = { alt: 1, title: 1, class: 1, id: 1, name: 1, onerror: 1,
+      onload: 1, width: 1, height: 1, loading: 1, decoding: 1, sizes: 1, style: 1,
+      align: 1, border: 1, usemap: 1, ismap: 1, crossorigin: 1, referrerpolicy: 1 };
+    if (img.attributes) {
+      for (i = 0; i < img.attributes.length; i++) {
+        var a = img.attributes[i];
+        if (!a || !a.value || TEXT_ATTRS[String(a.name || '').toLowerCase()]) continue;
+        var av = decodeEnt(String(a.value).trim());
+        if (av.length > 4000) continue;
+        var m = av.match(/(?:https?:\/\/|\/\/|data:image\/|file:\/\/)[^\s"'<>()\\]+/i);
+        if (m && looksLikeImage(m[0]) && !known[m[0]]) {
+          cands.push(m[0].replace(/&amp;$/, ''));
+        } else if (looksLikeImage(av) && /^[\/.\w]/.test(av) && av.indexOf(' ') < 0) {
+          cands.push(av);
+        }
+        var bg = urlFromCss(av);
+        if (bg && !known[bg]) { cands.push(bg); known[bg] = 1; }
+      }
+    }
+
+    // CSS background-image on the img itself or on its ancestors (very common on
+    // modern card/grid layouts where the photo is a <div> background).
+    var n = img, h2 = 0;
+    while (n && h2 < 4) {
+      if (n.getAttribute) {
+        var cssU = urlFromCss(n.getAttribute('style'));
+        if (cssU) cands.push(cssU);
+        ['data-bg', 'data-background', 'data-background-image', 'data-image-url', 'data-img'].forEach(function (k) {
+          var d = n.getAttribute(k); if (d) cands.push(d);
+        });
+      }
+      n = n.parentNode; h2++;
+    }
+
+    // Wrap-around link pointing at the full-size image.
+    var q = img.parentNode, h3 = 0;
+    while (q && h3 < 3) {
+      if (q.nodeName === 'A' && q.getAttribute) {
+        var href = q.getAttribute('href');
+        if (href && looksLikeImage(href)) cands.push(href);
+      }
+      q = q.parentNode; h3++;
+    }
+
+    // Prefer a URL that actually looks like an image, but never discard a valid
+    // extensionless CDN url (many sites serve photos without a file suffix).
+    for (i = 0; i < cands.length; i++) {
+      var u = absolute(cands[i], base, o);
+      if (u && !isPlaceholder(u) && looksLikeImage(u)) return noteUrl(u, stat);
+    }
+    for (i = 0; i < cands.length; i++) {
+      u = absolute(cands[i], base, o);
+      if (u && !isPlaceholder(u) && !/^(#|javascript:|vbscript:|\s*$)/i.test(u) &&
+          (/^https?:\/\//i.test(u) || /^data:image\//i.test(u) || /^\//.test(u) ||
+           /^(file|blob|about|chrome):/i.test(u) ||
+           /\.(jpe?g|png|gif|webp|bmp|svg|avif)(\?|#|$)/i.test(u))) {
+        return noteUrl(u, stat);
+      }
+    }
+    return '';
   }
   function altOf(img) {
     return (img.getAttribute('alt') || '').replace(/[\[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
@@ -357,7 +468,84 @@
     return s;
   }
 
-  // Returns { md, images, missing, relative, headings }
+  // Normalise <img> tags before parsing: many sites ship a 1x1 placeholder in
+  // src and the real photo in a custom attribute, or put images inside <noscript>.
+  // Injecting a usable src keeps the original document order intact.
+  function prepHtml(raw) {
+    var s = String(raw || '');
+    s = s.replace(/<\/?noscript[^>]*>/gi, '');
+    s = s.replace(/<img\b[^>]*>/gi, function (tag) {
+      var attrs = [], m;
+      var re = /([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
+      while ((m = re.exec(tag))) {
+        attrs.push([m[1].toLowerCase(), decodeEnt(m[2] != null ? m[2] : (m[3] != null ? m[3] : m[4]))]);
+      }
+      var srcVal = '', i, j;
+      for (i = 0; i < attrs.length; i++) if (attrs[i][0] === 'src') srcVal = attrs[i][1];
+      var abs = absolute(srcVal, '', { https: false });
+      // Accept extensionless CDN urls too: only replace src when it is missing or a placeholder.
+      if (srcVal && !isPlaceholder(abs) && !/^(javascript:|vbscript:|#)/i.test(abs)) return tag;
+
+      var pick = '';
+      for (i = 0; i < LAZY_ATTRS.length && !pick; i++) {
+        for (j = 0; j < attrs.length; j++) {
+          if (attrs[j][0] === LAZY_ATTRS[i] && looksLikeImage(attrs[j][1])) { pick = attrs[j][1]; break; }
+        }
+      }
+      if (!pick) {
+        for (j = 0; j < attrs.length; j++) {
+          var av = attrs[j][1];
+          if (/url\(/i.test(av)) {
+            var cu = urlFromCss(av);
+            if (cu && looksLikeImage(cu)) { pick = cu; break; }
+          }
+          var mm = av.match(/(?:https?:\/\/|\/\/|data:image\/)[^\s"'<>()\\]+/i);
+          if (mm && looksLikeImage(mm[0])) { pick = mm[0]; break; }
+        }
+      }
+      if (!pick) return tag;
+      pick = decodeEnt(pick).replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      if (/\ssrc\s*=/i.test(tag)) return tag.replace(/\ssrc\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, ' src="' + pick + '"');
+      return tag.replace(/\s*\/?>$/, ' src="' + pick + '">');
+    });
+    return s;
+  }
+
+  // Fallback: pull image URLs straight out of the raw HTML (covers CSS urls,
+  // srcset, escaped entities and anything the DOM walk could not reach).
+  function sweepRaw(rawHtml, base, o, stat) {
+    var out = [], seen = Object.create(null), i;
+    for (i = 0; i < stat.images.length; i++) seen[stat.images[i]] = 1;
+    var src = String(rawHtml || '');
+    var imgTags = src.match(/<img\b[^>]*>/gi) || [];
+    var cssUrls = src.match(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi) || [];
+    // Pass 1: only <img> tags + CSS url() -> precise, allow extensionless urls.
+    // Pass 2: whole document, but require the URL to actually look like an image.
+    var pools = [
+      { text: imgTags.join('\n') + '\n' + cssUrls.join('\n'), strict: false },
+      { text: src, strict: true }
+    ];
+    var NON_IMAGE = /\.(css|js|mjs|json|html?|xml|ico|woff2?|ttf|eot|otf|mp4|mp3|wav|pdf|zip)(\?|#|$)/i;
+    for (var pi = 0; pi < pools.length && out.length < 40; pi++) {
+      var pool = pools[pi];
+      var re = /(?:https?:\/\/|\/\/|data:image\/|file:\/\/)[^\s"'<>()\\]+/gi, m;
+      while ((m = re.exec(pool.text)) !== null && out.length < 40) {
+        // Skip srcset size variants (followed by " 300w" / " 2x"); the DOM walk
+        // already picks the largest one, counting them again would duplicate.
+        var tail = pool.text.slice(m.index + m[0].length, m.index + m[0].length + 14);
+        if (/^\s+\d+(?:\.\d+)?[wx]\b/i.test(tail)) continue;
+        var u = decodeEnt(m[0]).replace(/&?quot;$/i, '').replace(/[)\],;"']+$/, '').replace(/&amp;$/i, '');
+        u = absolute(u, base, o);
+        if (!u || isPlaceholder(u) || seen[u] || NON_IMAGE.test(u)) continue;
+        if (pool.strict && !looksLikeImage(u)) continue;
+        seen[u] = 1;
+        out.push(u);
+      }
+    }
+    return out;
+  }
+
+  // Returns { md, images, missing, relative, unsupported, headings, recovered }
   function convert(html, o) {
     o = o || {};
     var opts = {
@@ -369,9 +557,10 @@
       capStyle: o.capStyle || 'em',
       base: o.base || ''
     };
-    var doc = new DOMParser().parseFromString(html, 'text/html');
+    var source = prepHtml(html);
+    var doc = new DOMParser().parseFromString(source, 'text/html');
     var base = docsBase(doc, opts);
-    var stat = { images: [], missing: 0, relative: 0, headings: 0 };
+    var stat = { images: [], missing: 0, relative: 0, unsupported: 0, headings: 0, recovered: 0 };
     var blocks = [], buf = '', seen = Object.create(null);
 
     function flush() {
@@ -460,13 +649,27 @@
     var body = doc.body || doc.documentElement;
     for (var k = 0; k < body.childNodes.length; k++) walk(body.childNodes[k]);
     flush();
+
+    // Nothing usable came out of the DOM walk (or some images were lost) -> rescue
+    // them straight from the raw HTML so the result is never plain text only.
+    if (opts.images && (stat.images.length === 0 || stat.missing > 0)) {
+      var extra = sweepRaw(html, base, opts, stat);
+      for (var ei = 0; ei < extra.length; ei++) {
+        stat.images.push(noteUrl(extra[ei], stat));
+        blocks.push('![](' + extra[ei] + ')');
+      }
+      stat.recovered = extra.length;
+    }
+
     var md = blocks.join('\n\n').replace(/\n{3,}/g, '\n\n').replace(/[ \t]+\n/g, '\n').trim();
     return {
       md: md ? md + '\n' : '',
       images: stat.images,
       missing: stat.missing,
       relative: stat.relative,
-      headings: stat.headings
+      unsupported: stat.unsupported,
+      headings: stat.headings,
+      recovered: stat.recovered
     };
   }
 
@@ -615,8 +818,46 @@
       dl.appendChild(dt);
       dl.appendChild(dd);
     });
+    // Raw <img> tags are the single most useful thing for diagnosing lost images.
+    if (d.html) {
+      var tags = d.html.match(/<img\b[^>]*>/gi) || [];
+      var cap = document.createElement('div');
+      cap.className = 'cap';
+      cap.textContent = '原始 <img> 标签（共 ' + tags.length + ' 个，显示前 3 个，如仍丢图请把这几行发我）：';
+      dl.appendChild(cap);
+      var pre = document.createElement('pre');
+      pre.id = 'diagRaw';
+      pre.textContent = tags.length ? tags.slice(0, 3).map(function (t) {
+        return t.replace(/\s+/g, ' ').slice(0, 500);
+      }).join('\n\n') : '（HTML 里没有 <img> 标签）';
+      dl.appendChild(pre);
+    }
     box.appendChild(dl);
+    var res = document.createElement('dl');
+    res.id = 'diagResult';
+    box.appendChild(res);
     $('envTip').hidden = !!d.html;
+  }
+  // Append the actual conversion outcome to the diagnostics panel.
+  function diagResult(r) {
+    var res = $('diagResult');
+    if (!res || $('diag').hidden) return;
+    res.innerHTML = '';
+    var rows = [];
+    if (r.error) rows.push(['转换出错', r.error, 'bad']);
+    rows.push(['转换结果', '提取到 ' + r.images.length + ' 张图片 · ' +
+        (r.missing ? r.missing + ' 个 img 未识别 · ' : '') +
+        (r.recovered ? '兜底补回 ' + r.recovered + ' 张 · ' : '') +
+        (r.relative ? r.relative + ' 个相对路径 · ' : '') +
+        (r.unsupported ? r.unsupported + ' 个本地/内部地址' : '地址全部可用'), r.images.length ? 'hi' : 'bad']);
+    rows.push(['首张图片地址', r.images.length ? r.images[0].slice(0, 200) : '（无）', '']);
+    rows.forEach(function (row) {
+      var dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = row[0];
+      dd.textContent = row[1];
+      if (row[2]) dd.className = row[2];
+      res.appendChild(dt); res.appendChild(dd);
+    });
   }
   function appendImageFiles(cd) {
     var files = [];
@@ -653,8 +894,10 @@
     var w = $('warnings');
     w.innerHTML = '';
     var msgs = [];
-    if (r.missing) msgs.push('有 ' + r.missing + ' 张图片没读到地址（只有占位图，或懒加载属性未识别）。可在原网页右键「复制图片」后单独处理。');
+    if (r.missing) msgs.push('有 ' + r.missing + ' 张图片没读到地址（只有占位图，或懒加载属性未识别）。已自动从原始 HTML 兜底查找，可在下方图片清单里核对。');
     if (r.relative) msgs.push('有 ' + r.relative + ' 个图片地址是相对路径、没有补全。在「高级」里填上来源网页地址再转一次即可。');
+    if (r.unsupported) msgs.push('有 ' + r.unsupported + ' 个地址是本地或浏览器内部协议（file:/blob: 等），公众号无法使用，需回到原网页另存图片或换图床。');
+    if (r.recovered) msgs.push('其中 ' + r.recovered + ' 张图片是从原始 HTML 兜底补回的，位置会统一排在正文后面；如果顺序不对，请点「复制诊断信息」把原始 img 标签发我。');
     if (!r.md) msgs.push('没有提取到内容，请确认复制的是网页正文，或改用「HTML 源码」输入。');
     if (!msgs.length) { w.hidden = true; return; }
     w.hidden = false;
@@ -691,7 +934,12 @@
     lastHtml = html;
     var r;
     try { r = convert(html, readOptions()); }
-    catch (e) { toast('转换失败：' + (e && e.message ? e.message : e)); return; }
+    catch (e) {
+      var msg = e && e.message ? e.message : String(e);
+      diagResult({ images: [], missing: 0, relative: 0, unsupported: 0, recovered: 0, error: msg });
+      toast('转换失败：' + msg + '；请点「复制诊断信息」把内容发我');
+      return;
+    }
     $('output').value = r.md;
     $('stats').textContent = label + ' · ' + r.md.length + ' 字符 · ' + r.images.length + ' 张图片' +
       (r.headings ? ' · ' + r.headings + ' 个标题' : '');
@@ -699,7 +947,13 @@
     renderWarnings(r);
     renderImgList(r.images);
     renderPreview(r.md);
-    $('dropZone').innerHTML = '';
+    diagResult(r);
+    var dz = $('dropZone');
+    dz.innerHTML = '';
+    var hint = document.createElement('div');
+    hint.className = 'pasted';
+    hint.textContent = '✓ 已读取 ' + html.length + ' 字符内容；转换结果见下方「3 · Markdown 结果」与「4 · 预览」。';
+    dz.appendChild(hint);
     if (r.md) toast('已转换：' + r.images.length + ' 张图片，可直接复制');
   }
 
@@ -879,6 +1133,19 @@
   $('btnCopy').addEventListener('click', function () { copyText($('output').value); });
   $('btnDownload').addEventListener('click', downloadMd);
   $('btnReadClip').addEventListener('click', readClipboard);
+  $('btnCopyDiag').addEventListener('click', function () {
+    var box = $('diag');
+    if (!box || box.hidden) { toast('请先粘贴一次，诊断区出现后再复制'); return; }
+    var lines = ['【网页图文 → Markdown 粘贴诊断】'];
+    var dts = box.querySelectorAll ? box.querySelectorAll('dt') : [];
+    var dds = box.querySelectorAll ? box.querySelectorAll('dd') : [];
+    for (var i = 0; i < dts.length; i++) {
+      lines.push((dts[i].textContent || '') + '：' + (dds[i] ? dds[i].textContent : ''));
+    }
+    var pre = $('diagRaw');
+    if (pre) lines.push('', '原始 img 标签：', pre.textContent);
+    copyText(lines.join('\n'));
+  });
   $('btnCopyUrl').addEventListener('click', function () {
     var url = (typeof location !== 'undefined' ? location.href : '').split('?')[0];
     if (!url) { toast('拿不到本页地址'); return; }
@@ -919,8 +1186,11 @@
     convert: convert,
     mdToHtml: mdToHtml,
     plainToHtml: plainToHtml,
+    prepHtml: prepHtml,
+    sweepRaw: sweepRaw,
     diagInfo: diagInfo,
     showDiag: showDiag,
+    diagResult: diagResult,
     toMarkdown: function (h, o) { return convert(h, o).md; }
   };
 })();
