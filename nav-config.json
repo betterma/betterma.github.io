@@ -68,8 +68,8 @@
         {
           "id": "pl-11",
           "code": "PL-11 / BILL",
-          "label": "租房支出",
-          "hint": "月度账单录入 · 分类趋势",
+          "label": "Rent & Bills",
+          "hint": "Monthly bills · category trends",
           "url": "expense/"
         }
       ]

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>租房支出趋势 · 蚂蚱工作台</title>
+<title>Rental Expense Trends · Mazha Workspace</title>
 <style>
   :root {
     color-scheme: light;
@@ -61,7 +61,7 @@
   .card-bd { padding: 16px 18px; }
   .spacer { flex: 1; }
 
-  /* 录入表单 */
+  /* Entry form */
   .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 12px; }
   .field label { display: block; font-size: 11.5px; color: var(--ink-2); margin-bottom: 5px; font-weight: 500; }
   .field input { width: 100%; padding: 8px 10px; font: 13px/1.3 var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 7px; font-variant-numeric: tabular-nums; }
@@ -70,7 +70,7 @@
   .form-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-top: 14px; }
   .form-note { font-size: 11.5px; color: var(--muted); line-height: 1.6; }
 
-  /* 类别 chips */
+  /* Category chips */
   .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
   .chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border: 1px solid var(--line-strong); background: var(--surface); border-radius: 20px; cursor: pointer; font: 500 12px/1.2 var(--sans); color: var(--ink-2); transition: all .15s; }
   .chip:hover { border-color: var(--accent); }
@@ -91,7 +91,7 @@
   .chart-tip .row em { font-style: normal; font-family: var(--mono); margin-left: auto; padding-left: 14px; }
   .chart-empty { padding: 46px 0; text-align: center; color: var(--muted); font-size: 12.5px; }
 
-  /* 表格 */
+  /* Tables */
   .table-scroll { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 760px; }
   th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -135,25 +135,25 @@
 <div class="topbar">
   <div class="topbar-inner">
     <a class="brand" href="../">
-      <span class="brand-mark">蚂</span>
-      <span class="brand-name">蚂蚱工作台</span>
-      <span class="brand-sub">/ 生活</span>
+      <span class="brand-mark">M</span>
+      <span class="brand-name">Mazha Workspace</span>
+      <span class="brand-sub">/ Living</span>
     </a>
     <div class="topbar-right">
-      <a class="back" href="../">← 返回导航</a>
-      <button class="btn" id="btnExport">导出备份</button>
-      <button class="btn" id="btnImport">导入备份</button>
-      <button class="btn danger" id="btnReset">恢复历史数据</button>
+      <a class="back" href="../">← Back to navigation</a>
+      <button class="btn" id="btnExport">Export backup</button>
+      <button class="btn" id="btnImport">Import backup</button>
+      <button class="btn danger" id="btnReset">Reset to history</button>
     </div>
   </div>
 </div>
 
 <div class="shell">
   <div class="head">
-    <h1>租房支出趋势</h1>
-    <p>按月记录「水费 / 电费 / 燃气费 / 物业费 / 房租」，自动汇总总费用，并按类别查看折线趋势。历史数据已预填 2026-06 ~ 2026-11，可直接新增后续月份。</p>
+    <h1>Rental Expense Trends</h1>
+    <p>Track water, electricity, gas, property fee and rent by month. The total is summed automatically, and every category can be viewed as a line chart. History for 2026-06 through 2026-11 is preloaded, so you can start adding new months right away.</p>
     <div class="warn">
-      <b>数据口径：</b>原始物业账单为「物业费 + 公摊 + 水费」<b>打包一笔</b>。为让分类趋势可读，按账单汇总中物业费固定 <b>299.20</b> 拆出：物业费 = 299.20，水费(含公摊) = 打包金额 − 299.20。拆分只改归类、不改总额，各月计算合计与收据「当月合计」完全一致。燃气 / 电费按收据标注的收款月份归类，原始计费周期与支付日期见下方「原始账单核对」。
+      <b>Data basis:</b> The original property bill bundles the property fee, common-area charges and water into <b>one single amount</b>. To make category trends readable, it is split using the stated fixed property fee of <b>299.20</b>: Property = 299.20, Water (incl. common-area) = bundled amount - 299.20. Splitting changes only the classification, never the total, so each month's calculated total matches the receipt total exactly. Gas and electricity are assigned to the receipt month as noted (bills are not issued every month); original billing cycles and payment dates are listed under Source Bill Reconciliation below.
     </div>
   </div>
 
@@ -161,43 +161,43 @@
 
   <div class="card" id="formCard">
     <div class="card-hd">
-      <h2>登记 / 修改某月支出</h2>
-      <span class="sub">同一月份再次保存即覆盖更新</span>
+      <h2>Add / edit a month</h2>
+      <span class="sub">Saving an existing month overwrites it</span>
       <span class="spacer"></span>
-      <span class="sub" id="formMode">新增月份</span>
+      <span class="sub" id="formMode">New month</span>
     </div>
     <div class="card-bd">
       <div class="form-grid">
-        <div class="field"><label for="fMonth">月份</label><input type="month" id="fMonth"></div>
-        <div class="field"><label for="fWater">水费（含公摊）</label><input type="number" step="0.01" min="0" id="fWater" placeholder="0.00"></div>
-        <div class="field"><label for="fElectric">电费</label><input type="number" step="0.01" min="0" id="fElectric" placeholder="0.00"></div>
-        <div class="field"><label for="fGas">燃气费</label><input type="number" step="0.01" min="0" id="fGas" placeholder="0.00"></div>
-        <div class="field"><label for="fProperty">物业费</label><input type="number" step="0.01" min="0" id="fProperty" placeholder="0.00"></div>
-        <div class="field"><label for="fRent">房租</label><input type="number" step="0.01" min="0" id="fRent" placeholder="0.00"></div>
-        <div class="field"><label for="fBundle">物业打包原额（核对用，可空）</label><input type="number" step="0.01" min="0" id="fBundle" placeholder="0.00"></div>
-        <div class="field"><label for="fDeclared">收据当月合计（核对用，可空）</label><input type="number" step="0.01" min="0" id="fDeclared" placeholder="0.00"></div>
-        <div class="field wide"><label for="fNote">原始账单周期 / 支付日期备注</label><input type="text" id="fNote" placeholder="例：物业 2026-07 物业费；水/公摊 5.26–6.25；电费 2026-07-06 支付"></div>
+        <div class="field"><label for="fMonth">Month</label><input type="month" id="fMonth"></div>
+        <div class="field"><label for="fWater">Water (incl. common)</label><input type="number" step="0.01" min="0" id="fWater" placeholder="0.00"></div>
+        <div class="field"><label for="fElectric">Electricity</label><input type="number" step="0.01" min="0" id="fElectric" placeholder="0.00"></div>
+        <div class="field"><label for="fGas">Gas</label><input type="number" step="0.01" min="0" id="fGas" placeholder="0.00"></div>
+        <div class="field"><label for="fProperty">Property fee</label><input type="number" step="0.01" min="0" id="fProperty" placeholder="0.00"></div>
+        <div class="field"><label for="fRent">Rent</label><input type="number" step="0.01" min="0" id="fRent" placeholder="0.00"></div>
+        <div class="field"><label for="fBundle">Bundled property bill (check, optional)</label><input type="number" step="0.01" min="0" id="fBundle" placeholder="0.00"></div>
+        <div class="field"><label for="fDeclared">Receipt total (check, optional)</label><input type="number" step="0.01" min="0" id="fDeclared" placeholder="0.00"></div>
+        <div class="field wide"><label for="fNote">Billing cycle / payment date note</label><input type="text" id="fNote" placeholder="e.g. Property: 2026-07 fee; water/common: 5.26-6.25; electricity paid 2026-07-06"></div>
       </div>
       <div class="form-actions">
-        <button class="btn primary" id="btnSave">保存该月</button>
-        <button class="btn" id="btnCancel" style="display:none">取消编辑</button>
-        <span class="form-note">留空按 0 计；总费用由五项自动求和，无需手填。</span>
+        <button class="btn primary" id="btnSave">Save month</button>
+        <button class="btn" id="btnCancel" style="display:none">Cancel edit</button>
+        <span class="form-note">Blank fields count as 0. The total is summed from the five categories automatically - no need to enter it.</span>
       </div>
     </div>
   </div>
 
   <div class="card">
     <div class="card-hd">
-      <h2>分类折线趋势</h2>
-      <span class="sub">点击类别叠加对比 · 悬停查看该月明细</span>
+      <h2>Trends by category</h2>
+      <span class="sub">Click categories to compare · hover for that month's figures</span>
     </div>
     <div class="card-bd">
       <div class="chips" id="chips"></div>
       <div class="chart-tools">
-        <label><input type="checkbox" id="yZero"> Y 轴从 0 开始</label>
-        <button class="linkbtn" id="btnAll">全选</button>
-        <button class="linkbtn" id="btnOnlyTotal">仅看总费用</button>
-        <span>水电燃气金额较小，与房租同图时会被压平，建议单独点选查看。</span>
+        <label><input type="checkbox" id="yZero"> Y axis from 0</label>
+        <button class="linkbtn" id="btnAll">Select all</button>
+        <button class="linkbtn" id="btnOnlyTotal">Total only</button>
+        <span>Water, electricity and gas are much smaller than rent and get flattened on a shared scale - view them individually for detail.</span>
       </div>
       <div class="chart-wrap" id="chartWrap">
         <div class="chart-tip" id="chartTip"></div>
@@ -207,14 +207,14 @@
 
   <div class="card">
     <div class="card-hd">
-      <h2>月度明细</h2>
+      <h2>Monthly breakdown</h2>
       <span class="sub" id="tableCount"></span>
     </div>
     <div class="table-scroll">
       <table id="mainTable">
         <thead>
           <tr>
-            <th>月份</th><th>水费</th><th>电费</th><th>燃气费</th><th>物业费</th><th>房租</th><th>总费用</th><th>原始周期备注</th><th>操作</th>
+            <th>Month</th><th>Water</th><th>Electricity</th><th>Gas</th><th>Property</th><th>Rent</th><th>Total</th><th>Billing cycle note</th><th>Actions</th>
           </tr>
         </thead>
         <tbody></tbody>
@@ -223,12 +223,12 @@
   </div>
 
   <details>
-    <summary>原始账单核对（拆分口径 / 计费周期 / 收据合计）</summary>
+    <summary>Source bill reconciliation (split basis / billing cycle / receipt total)</summary>
     <div class="detail-bd">
-      <p style="margin-bottom:10px">下表用于和房东对账时核对：物业费 + 水费 是否等于物业打包原额、计算合计是否等于收据合计。<b>注意</b>：此处按收据标注的收款月份归类，物业账单周期、水电燃气抄表周期均与自然月错位；若需按实际计费周期重算，请以本表「原始周期」列为准，避免跨期重复或漏算。</p>
+      <p style="margin-bottom:10px">Use this table when reconciling with the landlord: it checks whether Property + Water equals the bundled bill, and whether the calculated total equals the receipt total. <b>Note:</b> entries here are grouped by the receipt month as labelled. Property billing cycles and utility meter-reading cycles do not align with calendar months. If you need to recompute on an actual billing-cycle basis, use the Billing cycle column below to avoid double counting or omissions across periods.</p>
       <div class="table-scroll">
         <table class="audit">
-          <thead><tr><th>月份</th><th class="num">打包原额</th><th class="num">拆分核对</th><th class="num">计算合计 / 收据合计</th><th>原始计费周期 · 支付日期</th></tr></thead>
+          <thead><tr><th>Month</th><th class="num">Bundled bill</th><th class="num">Split check</th><th class="num">Calculated / Receipt</th><th>Billing cycle · payment date</th></tr></thead>
           <tbody id="auditBody"></tbody>
         </table>
       </div>
@@ -236,18 +236,18 @@
   </details>
 
   <details>
-    <summary>使用说明与数据存放</summary>
+    <summary>How it works &amp; where data lives</summary>
     <div class="detail-bd">
       <ul>
-        <li>数据保存在<b>本浏览器的 localStorage</b>（键名 <code>mz-expense-v1</code>），不上传服务器。换设备、换浏览器、换域名、清理缓存都会读不到，请定期用右上「导出备份」保存 JSON，换设备时再「导入备份」。</li>
-        <li>首次打开会自动写入 2026-06 ~ 2026-11 的历史数据；误删或想回到基线，点「恢复历史数据」即可（会覆盖当前所有录入，操作前会二次确认）。</li>
-        <li>折线图默认只显示「总费用」。类别可多选叠加；勾选「Y 轴从 0 开始」可切换到统一的绝对刻度，取消勾选则按所选类别的数值范围自适应，便于观察水电燃气的小幅波动。</li>
-        <li>本页位于公开仓库，页面内预填的历史账单明细会随仓库一并公开。若不愿公开，可自行删除源码中 <code>SEED</code> 数组里的金额后重新提交，再手动导入数据。</li>
+        <li>Data is stored in <b>this browser's localStorage</b> (key <code>mz-expense-v1</code>) and is never uploaded. Switching device, browser or domain, or clearing the cache, will make it unavailable - use Export backup in the top right regularly and Import backup on the new device.</li>
+        <li>History for 2026-06 through 2026-11 is written automatically on first open. If you delete something by mistake or want to return to the baseline, use Reset to history (this overwrites everything currently entered and asks for confirmation first).</li>
+        <li>The chart shows Total by default. Categories can be combined; ticking Y axis from 0 switches to a shared absolute scale, while leaving it unticked scales to the selected categories' range, which makes small utility fluctuations visible.</li>
+        <li>This page lives in a public repository, so the preloaded bill details are publicly visible along with the source. If you would rather keep them private, remove the amounts from the <code>SEED</code> array in the source, commit again, and import your data manually.</li>
       </ul>
     </div>
   </details>
 
-  <p class="foot">蚂蚱工作台 · 生活 / 租房支出趋势 &nbsp;·&nbsp; 纯静态页面，无外部依赖，离线可用</p>
+  <p class="foot">Mazha Workspace · Living / Rental Expense Trends &nbsp;·&nbsp; Static page, no external dependencies, works offline</p>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -257,31 +257,31 @@
 (function () {
   'use strict';
 
-  // —— 历史数据（2026-06 ~ 2026-11）——
-  // 口径：物业费固定 299.20；水费(含公摊) = 物业打包原额 - 299.20
-  // bundle = 物业打包原额；declared = 用户收据上的「当月合计」
+  // History data (2026-06 to 2026-11)
+  // Basis: property fee fixed at 299.20; water (incl. common-area) = bundled bill - 299.20
+  // bundle = original bundled property bill; declared = receipt total for the month
   var SEED = [
     { month: '2026-06', water: 26.54, electric: 82.38, gas: 3.45,  property: 299.20, rent: 1600.00, bundle: 325.74, declared: 2011.57,
-      note: '物业：2026-07 物业费；水/公摊：5.26–6.25；电费凭证 2026-07-06 支付；燃气 2026-08-04 缴费 3.45（小额，归入本月）' },
+      note: 'Property: 2026-07 fee; water/common: 5.26-6.25; electricity paid 2026-07-06; gas paid 2026-08-04 (3.45, small, assigned to this month)' },
     { month: '2026-07', water: 20.85, electric: 28.07, gas: 0,     property: 299.20, rent: 1600.00, bundle: 320.05, declared: 1948.12,
-      note: '物业：2026-08 物业费；公摊：6.26–7.25；电费 2026-08-04 支付；燃气无新增（3.45 已归入 6 月）' },
+      note: 'Property: 2026-08 fee; common-area: 6.26-7.25; electricity paid 2026-08-04; no new gas bill (3.45 already assigned to Jun)' },
     { month: '2026-08', water: 25.96, electric: 96.32, gas: 27.60, property: 299.20, rent: 1600.00, bundle: 325.16, declared: 2049.08,
-      note: '物业：2026-09 物业费；水/公摊：7.26–8.25；电费 2026-09-10 支付；燃气发票 8 方，开票 2026-10-04' },
+      note: 'Property: 2026-09 fee; water/common: 7.26-8.25; electricity paid 2026-09-10; gas invoice 8 m3, issued 2026-10-04' },
     { month: '2026-09', water: 29.31, electric: 168.15, gas: 0,    property: 299.20, rent: 1600.00, bundle: 328.51, declared: 2096.66,
-      note: '物业：2026-10 物业费；水/公摊：8.26–9.25；电费 2026-10-09 支付；燃气无新增（27.60 已归入 8 月）' },
+      note: 'Property: 2026-10 fee; water/common: 8.26-9.25; electricity paid 2026-10-09; no new gas bill (27.60 already assigned to Aug)' },
     { month: '2026-10', water: 37.39, electric: 170.93, gas: 0,    property: 299.20, rent: 1600.00, bundle: 336.59, declared: 2107.52,
-      note: '物业：2026-11 物业费；水/公摊：9.26–10.25；电费 2026-11-09 支付；燃气无新增' },
+      note: 'Property: 2026-11 fee; water/common: 9.26-10.25; electricity paid 2026-11-09; no new gas bill' },
     { month: '2026-11', water: 35.36, electric: 109.46, gas: 86.25, property: 299.20, rent: 1600.00, bundle: 334.56, declared: 2130.27,
-      note: '物业：对应 12 月物业账单（手写收据合计 2130，与 2130.27 差 0.27 为手写取整）；电费 2026-12-04 支付；燃气 25 方，12 月账单' }
+      note: 'Property: Dec bill (handwritten receipt total 2130, 0.27 below 2130.27 due to rounding); electricity paid 2026-12-04; gas 25 m3, Dec bill' }
   ];
 
   var CATS = [
-    { key: 'water',    label: '水费',   color: '#3b9ae1' },
-    { key: 'electric', label: '电费',   color: '#e8941a' },
-    { key: 'gas',      label: '燃气费', color: '#e05a6d' },
-    { key: 'property', label: '物业费', color: '#7a6ee0' },
-    { key: 'rent',     label: '房租',   color: '#1f9d63' },
-    { key: 'total',    label: '总费用', color: '#1d2430' }
+    { key: 'water',    label: 'Water',       color: '#3b9ae1' },
+    { key: 'electric', label: 'Electricity', color: '#e8941a' },
+    { key: 'gas',      label: 'Gas',         color: '#e05a6d' },
+    { key: 'property', label: 'Property',    color: '#7a6ee0' },
+    { key: 'rent',     label: 'Rent',        color: '#1f9d63' },
+    { key: 'total',    label: 'Total',       color: '#1d2430' }
   ];
   var FIELDS = ['water', 'electric', 'gas', 'property', 'rent'];
   var KEY = 'mz-expense-v1';
@@ -299,9 +299,9 @@
     });
   }
   function n2(v) { var x = Number(v); return isFinite(x) ? x : 0; }
-  function fmt(v) { return n2(v).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function fmt(v) { return n2(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function axisFmt(v) {
-    if (Math.abs(v) >= 100) return '¥' + Math.round(v).toLocaleString('zh-CN');
+    if (Math.abs(v) >= 100) return '¥' + Math.round(v).toLocaleString('en-US');
     return '¥' + (Math.round(v * 10) / 10).toFixed(1);
   }
   function sum(r) {
@@ -326,7 +326,7 @@
         var d = JSON.parse(raw);
         if (d && Array.isArray(d.records) && d.records.length) return d.records.filter(validRec);
       }
-    } catch (e) { /* 落到预填 */ }
+    } catch (e) { /* fall through to preloaded history */ }
     var seed = JSON.parse(JSON.stringify(SEED));
     save(seed);
     return seed;
@@ -335,10 +335,10 @@
   function save(rs) {
     records = rs.slice().sort(function (a, b) { return a.month.localeCompare(b.month); });
     try { localStorage.setItem(KEY, JSON.stringify({ version: 1, records: records })); }
-    catch (e) { toast('本地存储写入失败，请导出备份'); }
+    catch (e) { toast('Could not save locally - please export a backup'); }
   }
 
-  // —— 统计卡片 ——
+  // Statistics cards
   function renderStats() {
     var total = 0, max = -Infinity, maxMonth = '—';
     for (var i = 0; i < records.length; i++) {
@@ -348,10 +348,10 @@
     }
     var avg = records.length ? total / records.length : 0;
     var items = [
-      { b: records.length, s: '记录月数', sub: '个月' },
-      { b: '¥' + fmt(total), s: '累计支出', sub: '' },
-      { b: '¥' + fmt(avg), s: '月均支出', sub: '' },
-      { b: '¥' + fmt(max < 0 ? 0 : max), s: '最高月份', sub: maxMonth }
+      { b: records.length, s: 'Months recorded', sub: 'mo' },
+      { b: '¥' + fmt(total), s: 'Total spend', sub: '' },
+      { b: '¥' + fmt(avg), s: 'Monthly average', sub: '' },
+      { b: '¥' + fmt(max < 0 ? 0 : max), s: 'Peak month', sub: maxMonth }
     ];
     var html = '';
     for (var j = 0; j < items.length; j++) {
@@ -361,7 +361,7 @@
     $('stats').innerHTML = html;
   }
 
-  // —— 类别 chips ——
+  // Category chips
   function renderChips() {
     var last = records.length ? records[records.length - 1] : null;
     var html = '';
@@ -375,19 +375,19 @@
     $('chips').innerHTML = html;
   }
 
-  // —— 折线图（原生 SVG，零依赖）——
+  // Line chart (native SVG, no dependencies)
   function renderChart() {
     var wrap = $('chartWrap');
     var keys = CATS.filter(function (c) { return selected[c.key]; });
     var tip = $('chartTip');
-    // 保留 tip 节点，其余重建
+    // Keep the tooltip node, rebuild everything else
     var old = wrap.querySelector('svg');
     if (old) old.parentNode.removeChild(old);
     geom = null;
     if (!records.length || !keys.length) {
       var em = wrap.querySelector('.chart-empty');
       if (!em) { em = document.createElement('div'); em.className = 'chart-empty'; wrap.appendChild(em); }
-      em.textContent = records.length ? '请至少选择一个类别' : '暂无数据，请先在上方登记月份';
+      em.textContent = records.length ? 'Select at least one category' : 'No data yet - add a month above';
       tip.style.display = 'none';
       return;
     }
@@ -426,8 +426,8 @@
     function Y(v) { return P.t + ih * (1 - (v - ymin) / (ymax - ymin)); }
 
     var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H +
-      '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="支出分类折线趋势图">';
-    // 网格 + Y 轴刻度
+      '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Expense trends by category">';
+    // Grid + Y axis ticks
     for (var g = 0; g <= 5; g++) {
       var yv = ymin + (ymax - ymin) * g / 5;
       var yy = Y(yv);
@@ -436,17 +436,17 @@
       s += '<text x="' + (P.l - 9) + '" y="' + (yy + 4).toFixed(1) + '" text-anchor="end" font-size="10.5" fill="#8993a3" font-family="' +
         'ui-monospace,Consolas,monospace">' + axisFmt(yv) + '</text>';
     }
-    // 轴线
+    // Axes
     s += '<line x1="' + P.l + '" y1="' + P.t + '" x2="' + P.l + '" y2="' + (H - P.b) + '" stroke="#d3d9e2" stroke-width="1"/>';
     s += '<line x1="' + P.l + '" y1="' + (H - P.b) + '" x2="' + (W - P.r) + '" y2="' + (H - P.b) + '" stroke="#d3d9e2" stroke-width="1"/>';
-    // X 轴标签
+    // X axis labels
     var every = Math.ceil(n / 9);
     for (var i = 0; i < n; i++) {
       if (i % every !== 0 && i !== n - 1) continue;
       s += '<text x="' + X(i).toFixed(1) + '" y="' + (H - P.b + 19) + '" text-anchor="middle" font-size="10.5" fill="#8993a3" font-family="' +
         'ui-monospace,Consolas,monospace">' + esc(records[i].month) + '</text>';
     }
-    // 折线 + 数据点
+    // Lines + data points
     for (var k = 0; k < keys.length; k++) {
       var c = keys[k], pts = [];
       for (var i2 = 0; i2 < n; i2++) pts.push(X(i2).toFixed(1) + ',' + Y(val(records[i2], c.key)).toFixed(1));
@@ -455,10 +455,10 @@
       for (var i3 = 0; i3 < n; i3++) {
         var v = val(records[i3], c.key);
         s += '<circle cx="' + X(i3).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="3.4" fill="#fff" stroke="' + c.color +
-          '" stroke-width="2"><title>' + esc(records[i3].month + ' · ' + c.label + ' ¥' + fmt(v)) + '</title></circle>';
+          '" stroke-width="2"><title>' + esc(records[i3].month + ' - ' + c.label + ' ¥' + fmt(v)) + '</title></circle>';
       }
     }
-    // 悬停竖线
+    // Hover guide line
     s += '<line id="hoverLine" x1="0" y1="' + P.t + '" x2="0" y2="' + (H - P.b) +
       '" stroke="#b6c2d6" stroke-width="1" stroke-dasharray="4 4" style="display:none"/>';
     s += '</svg>';
@@ -501,7 +501,7 @@
     var l = $('hoverLine'); if (l) l.style.display = 'none';
   }
 
-  // —— 明细表 ——
+  // Breakdown table
   function renderTable() {
     var html = '';
     for (var i = 0; i < records.length; i++) {
@@ -514,16 +514,16 @@
       }
       html += '<td class="total money">¥' + fmt(sum(r)) + '</td>';
       html += '<td class="note-cell">' + (r.note ? esc(r.note) : '—') + '</td>';
-      html += '<td><div class="rowbtns"><button class="rowbtn" data-edit="' + esc(r.month) + '">编辑</button>' +
-        '<button class="rowbtn del" data-del="' + esc(r.month) + '">删除</button></div></td>';
+      html += '<td><div class="rowbtns"><button class="rowbtn" data-edit="' + esc(r.month) + '">Edit</button>' +
+        '<button class="rowbtn del" data-del="' + esc(r.month) + '">Delete</button></div></td>';
       html += '</tr>';
     }
-    if (!records.length) html = '<tr><td colspan="9" style="text-align:center;color:#8993a3;padding:26px">暂无数据</td></tr>';
+    if (!records.length) html = '<tr><td colspan="9" style="text-align:center;color:#8993a3;padding:26px">No data</td></tr>';
     $('mainTable').querySelector('tbody').innerHTML = html;
-    $('tableCount').textContent = '共 ' + records.length + ' 个月';
+    $('tableCount').textContent = records.length + ' months';
   }
 
-  // —— 原始账单核对表 ——
+  // Source bill reconciliation table
   function renderAudit() {
     var html = '';
     for (var i = 0; i < records.length; i++) {
@@ -535,19 +535,19 @@
       html += '<tr><td><b>' + esc(r.month) + '</b></td>';
       html += '<td class="num">' + (r.bundle != null ? fmt(r.bundle) : '—') + '</td>';
       html += '<td class="num">' + fmt(r.property) + ' + ' + fmt(r.water) + ' = ' + fmt(parts) +
-        (splitOk ? ' <span class="ok">✓</span>' : ' <span class="bad">≠ 原额</span>') + '</td>';
+        (splitOk ? ' <span class="ok">✓</span>' : ' <span class="bad">≠ bill</span>') + '</td>';
       html += '<td class="num">' + fmt(calc) + ' / ' + (r.declared != null ? fmt(r.declared) : '—') +
-        (totalOk ? ' <span class="ok">✓</span>' : ' <span class="bad">不一致</span>') + '</td>';
+        (totalOk ? ' <span class="ok">✓</span>' : ' <span class="bad">Mismatch</span>') + '</td>';
       html += '<td>' + (r.note ? esc(r.note) : '—') + '</td></tr>';
     }
-    $('auditBody').innerHTML = html || '<tr><td colspan="5">暂无数据</td></tr>';
+    $('auditBody').innerHTML = html || '<tr><td colspan="5">No data</td></tr>';
   }
 
   function render() {
     renderStats(); renderChips(); renderChart(); renderTable(); renderAudit();
   }
 
-  // —— 表单 ——
+  // Form
   function readForm() {
     function v(id) { var el = $(id); return el.value === '' ? 0 : n2(el.value); }
     function opt(id) { var el = $(id); return el.value === '' ? null : n2(el.value); }
@@ -562,8 +562,8 @@
   function clearForm() {
     ['fWater', 'fElectric', 'fGas', 'fProperty', 'fRent', 'fBundle', 'fDeclared', 'fNote'].forEach(function (id) { $(id).value = ''; });
     editing = null;
-    $('formMode').textContent = '新增月份';
-    $('btnSave').textContent = '保存该月';
+    $('formMode').textContent = 'New month';
+    $('btnSave').textContent = 'Save month';
     $('btnCancel').style.display = 'none';
   }
   function nextMonth() {
@@ -585,13 +585,13 @@
     var r = records.filter(function (x) { return x.month === month; })[0];
     if (!r) return;
     editing = month; fillForm(r);
-    $('formMode').textContent = '正在修改 ' + month;
-    $('btnSave').textContent = '更新 ' + month;
+    $('formMode').textContent = 'Editing ' + month;
+    $('btnSave').textContent = 'Update ' + month;
     $('btnCancel').style.display = '';
     $('formCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  // —— 导入 / 导出 ——
+  // Import / export
   function doExport() {
     var blob = new Blob([JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), records: records }, null, 2)],
       { type: 'application/json;charset=utf-8' });
@@ -600,7 +600,7 @@
     a.href = url; a.download = 'expense-' + new Date().toISOString().slice(0, 10) + '.json';
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-    toast('已导出 ' + records.length + ' 个月的数据');
+    toast('Exported ' + records.length + ' months');
   }
   function doImport(file) {
     var fr = new FileReader();
@@ -608,26 +608,26 @@
       try {
         var d = JSON.parse(fr.result);
         var rs = Array.isArray(d) ? d : (d && d.records);
-        if (!Array.isArray(rs) || !rs.length || !rs.every(validRec)) throw new Error('格式不符');
+        if (!Array.isArray(rs) || !rs.length || !rs.every(validRec)) throw new Error('Invalid format');
         save(rs.map(function (r) {
           return { month: r.month, water: n2(r.water), electric: n2(r.electric), gas: n2(r.gas),
             property: n2(r.property), rent: n2(r.rent),
             bundle: r.bundle == null ? null : n2(r.bundle), declared: r.declared == null ? null : n2(r.declared),
             note: r.note || '' };
         }));
-        clearForm(); render(); toast('已导入 ' + records.length + ' 个月的数据');
-      } catch (e) { toast('导入失败：' + e.message); }
+        clearForm(); render(); toast('Imported ' + records.length + ' months');
+      } catch (e) { toast('Import failed: ' + e.message); }
     };
     fr.readAsText(file, 'utf-8');
   }
 
-  // —— 事件 ——
+  // Events
   $('chips').addEventListener('click', function (e) {
     var b = e.target.closest('.chip'); if (!b) return;
     var k = b.getAttribute('data-key');
     if (selected[k]) {
       var cnt = 0; for (var x in selected) if (selected[x]) cnt++;
-      if (cnt === 1) { toast('至少保留一个类别'); return; }
+      if (cnt === 1) { toast('Keep at least one category'); return; }
       delete selected[k];
     } else selected[k] = true;
     renderChips(); renderChart();
@@ -648,22 +648,22 @@
     if (t.getAttribute('data-edit')) setEdit(t.getAttribute('data-edit'));
     else if (t.getAttribute('data-del')) {
       var m = t.getAttribute('data-del');
-      if (confirm('确定删除 ' + m + ' 的记录吗？')) {
+      if (confirm('Delete the record for ' + m + '?')) {
         save(records.filter(function (r) { return r.month !== m; }));
         if (editing === m) clearForm();
-        render(); toast('已删除 ' + m);
+        render(); toast('Deleted ' + m);
       }
     }
   });
 
   $('btnSave').addEventListener('click', function () {
     var r = readForm();
-    if (!/^\d{4}-\d{2}$/.test(r.month)) { toast('请选择有效月份'); return; }
+    if (!/^\d{4}-\d{2}$/.test(r.month)) { toast('Please select a valid month'); return; }
     var exists = records.some(function (x) { return x.month === r.month; });
     var next = records.filter(function (x) { return x.month !== r.month; });
     next.push(r); save(next);
     clearForm(); $('fMonth').value = nextMonth(); render();
-    toast(exists ? '已更新 ' + r.month : '已新增 ' + r.month + '，合计 ¥' + fmt(sum(r)));
+    toast(exists ? 'Updated ' + r.month : 'Added ' + r.month + ' - total ¥' + fmt(sum(r)));
   });
   $('btnCancel').addEventListener('click', function () { clearForm(); $('fMonth').value = nextMonth(); });
   $('btnExport').addEventListener('click', doExport);
@@ -673,9 +673,9 @@
     this.value = '';
   });
   $('btnReset').addEventListener('click', function () {
-    if (confirm('将清空当前所有录入，恢复为 2026-06 ~ 2026-11 的历史数据。确定继续吗？\n（建议先导出备份）')) {
+    if (confirm('This clears everything currently entered and restores the 2026-06 to 2026-11 history. Continue?\n(Export a backup first if needed.)')) {
       save(JSON.parse(JSON.stringify(SEED)));
-      clearForm(); $('fMonth').value = nextMonth(); render(); toast('已恢复历史数据');
+      clearForm(); $('fMonth').value = nextMonth(); render(); toast('History restored');
     }
   });
 
@@ -684,7 +684,7 @@
     clearTimeout(rt); rt = setTimeout(function () { renderChart(); }, 160);
   });
 
-  // —— 初始化 ——
+  // Init
   save(load());
   $('fMonth').value = nextMonth();
   render();
