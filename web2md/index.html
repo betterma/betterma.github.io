@@ -245,7 +245,8 @@
     'data-img-src', 'data-img-url', 'data-image', 'data-pic', 'data-path', 'data-origin',
     'data-cdn', 'data-thumb', 'data-full', 'data-large', 'data-zoom', 'data-defer',
     'data-lazy', 'data-loadsrc', 'data-echo-src', 'data-original-url', 'data-file',
-    'data-href', 'zoomfile', 'file', 'src2', 'src1', 'original', 'lay-src', 'data-backsrc'
+    'data-href', 'data-contenturl', 'data-content-url', 'data-media-url', 'data-image-src',
+    'zoomfile', 'file', 'src2', 'src1', 'original', 'lay-src', 'data-backsrc'
   ];
   var SRCSET_ATTRS = [
     'srcset', 'data-srcset', 'data-original-set', 'data-lazy-srcset', 'data-srcset-original'
@@ -332,7 +333,35 @@
   function looksLikeImage(u) {
     return /^data:image\//i.test(u) ||
       /\.(jpe?g|png|gif|webp|bmp|svg|avif)(\?|#|$)/i.test(u) ||
-      /(wx_fmt=|qpic\.cn|mmbiz|upyun|aliyuncs|myqcloud|image\.|img\d*\.|\/image\/|\/img\/)/i.test(u);
+      /(wx_fmt=|qpic\.cn|mmbiz|upyun|aliyuncs|myqcloud|image\.|img\d*\.|\/image\/|\/img\/)/i.test(u) ||
+      // MSN / Bing / Edge news CDNs often serve photos with no file extension.
+      /(img-s-msn|akamaized\.net|th\.bing\.com|bb\.bing|msn\.com\/.+?\.(img|image)|entityid\/)/i.test(u);
+  }
+
+  // Pull a usable URL out of one raw <img ...> tag string (clipboard often keeps
+  // the real address in a custom attribute that the live DOM node already lost).
+  function urlFromImgTag(tagHtml, base, o, stat) {
+    var tag = String(tagHtml || '');
+    if (!tag) return '';
+    try {
+      var fixed = prepHtml(tag);
+      var d2 = new DOMParser().parseFromString(fixed, 'text/html');
+      var im = d2.querySelector && d2.querySelector('img');
+      if (im) {
+        var u = imageUrl(im, base, o, stat);
+        if (u) return u;
+      }
+    } catch (e) {}
+    // Last ditch: any http(s) URL inside this single tag, preferring non-placeholders.
+    var re = /(?:https?:\/\/|\/\/|data:image\/)[^\s"'<>()\\]+/gi, m, cands = [];
+    while ((m = re.exec(tag)) !== null) {
+      var cu = absolute(m[0].replace(/&amp;/gi, '&').replace(/[)\],;"']+$/, ''), base, o);
+      if (cu && !isPlaceholder(cu) && !/\.(css|js|mjs|json|html?|xml|woff2?|ttf)(\?|#|$)/i.test(cu)) {
+        cands.push(cu);
+      }
+    }
+    for (var i = 0; i < cands.length; i++) if (looksLikeImage(cands[i])) return noteUrl(cands[i], stat);
+    return cands.length ? noteUrl(cands[0], stat) : '';
   }
   function urlFromCss(s) {
     var m = String(s || '').match(/url\(\s*(['"]?)([^'")]+)\1\s*\)/i);
@@ -501,7 +530,11 @@
       var pick = '';
       for (i = 0; i < LAZY_ATTRS.length && !pick; i++) {
         for (j = 0; j < attrs.length; j++) {
-          if (attrs[j][0] === LAZY_ATTRS[i] && looksLikeImage(attrs[j][1])) { pick = attrs[j][1]; break; }
+          if (attrs[j][0] !== LAZY_ATTRS[i]) continue;
+          var lv = attrs[j][1];
+          if (looksLikeImage(lv) || /^(https?:)?\/\//i.test(lv) || /^data:image\//i.test(lv)) {
+            pick = lv; break;
+          }
         }
       }
       if (!pick) {
@@ -509,10 +542,12 @@
           var av = attrs[j][1];
           if (/url\(/i.test(av)) {
             var cu = urlFromCss(av);
-            if (cu && looksLikeImage(cu)) { pick = cu; break; }
+            if (cu && (looksLikeImage(cu) || /^https?:\/\//i.test(cu))) { pick = cu; break; }
           }
           var mm = av.match(/(?:https?:\/\/|\/\/|data:image\/)[^\s"'<>()\\]+/i);
-          if (mm && looksLikeImage(mm[0])) { pick = mm[0]; break; }
+          if (mm && (looksLikeImage(mm[0]) || /^https?:\/\//i.test(mm[0]) || /^\/\//.test(mm[0]))) {
+            pick = mm[0]; break;
+          }
         }
       }
       if (!pick) return tag;
@@ -580,6 +615,36 @@
     return true;
   }
 
+  // Split clipboard HTML on every <img> so photos stay where they sat in the
+  // original selection. DOM trees from news sites (MSN etc.) often regroup
+  // figures after the text; the raw fragment order is the reading order.
+  function splitByImg(raw) {
+    var src = String(raw || ''), out = [], last = 0, m;
+    var re = /<img\b[^>]*>/gi;
+    while ((m = re.exec(src)) !== null) {
+      if (m.index > last) out.push({ kind: 'html', value: src.slice(last, m.index) });
+      out.push({ kind: 'img', value: m[0] });
+      last = m.index + m[0].length;
+    }
+    if (last < src.length) out.push({ kind: 'html', value: src.slice(last) });
+    return out;
+  }
+  function rawHasInterleavedImgs(raw) {
+    var parts = splitByImg(raw);
+    if (parts.length < 3) return false;
+    var sawHtmlWithText = false, sawImg = false, interleaved = false;
+    for (var i = 0; i < parts.length; i++) {
+      if (parts[i].kind === 'img') {
+        if (sawHtmlWithText) interleaved = true;
+        sawImg = true;
+      } else if (/[\u4e00-\u9fffA-Za-z]{8,}/.test(parts[i].value.replace(/<[^>]+>/g, ' '))) {
+        if (sawImg) interleaved = true;
+        sawHtmlWithText = true;
+      }
+    }
+    return interleaved;
+  }
+
   // Returns { md, images, missing, relative, unsupported, headings, recovered }
   function convert(html, o) {
     o = o || {};
@@ -592,11 +657,94 @@
       capStyle: o.capStyle || 'em',
       base: o.base || ''
     };
+
+    // When the clipboard fragment itself has text↔image↔text, convert by that
+    // raw order. This is the only reliable way to stop every photo landing at
+    // the end after news-site DOM regrouping / failed lazy-src recovery.
+    if (opts.images && rawHasInterleavedImgs(html)) {
+      return convertRawOrder(html, opts);
+    }
+    return convertDom(html, opts);
+  }
+
+  function convertRawOrder(html, opts) {
+    var source = prepHtml(html);
+    var baseProbe = new DOMParser().parseFromString(source, 'text/html');
+    var base = docsBase(baseProbe, opts);
+    var stat = { images: [], missing: 0, relative: 0, unsupported: 0, headings: 0, recovered: 0 };
+    var blocks = [], seenImg = Object.create(null);
+    var parts = splitByImg(source);
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i];
+      if (part.kind === 'img') {
+        var u = urlFromImgTag(part.value, base, opts, stat);
+        if (u) {
+          if (!seenImg[u]) { seenImg[u] = 1; }
+          stat.images.push(u);
+          var altM = part.value.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+          var alt = altM ? (altM[1] != null ? altM[1] : altM[2]) : '';
+          alt = String(alt || '').replace(/[\[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
+          blocks.push('![' + alt + '](' + u + ')');
+        } else {
+          stat.missing++;
+        }
+        continue;
+      }
+      // Strip leftover <img> (shouldn't remain) and convert the text slice alone.
+      var slice = part.value.replace(/<img\b[^>]*>/gi, '');
+      if (!/[^\s<>]/.test(slice.replace(/<[^>]+>/g, ''))) continue;
+      var sub = convertDom(slice, opts, { skipImages: true });
+      if (sub.md && sub.md.trim()) {
+        var segs = sub.md.trim().split(/\n\n+/);
+        for (var si = 0; si < segs.length; si++) if (segs[si]) blocks.push(segs[si]);
+      }
+      stat.headings += sub.headings || 0;
+      stat.relative += sub.relative || 0;
+      stat.unsupported += sub.unsupported || 0;
+    }
+    // Figcaptions live in the HTML slices between <img> tags, so each convertDom
+    // call has its own dedupe map. Collapse identical captions across the article.
+    if (opts.dedupe !== false && opts.caption !== false) {
+      var seenCap = Object.create(null), deduped = [];
+      for (var di = 0; di < blocks.length; di++) {
+        var blk = blocks[di];
+        if (/^\*[^*\n]+\*$/.test(blk) || (/^[^!*#>\|\-\d]/.test(blk) && blk.indexOf('\n') < 0 && blk.length < 80 && /^图[:：]/.test(blk))) {
+          if (seenCap[blk]) continue;
+          seenCap[blk] = 1;
+        }
+        deduped.push(blk);
+      }
+      blocks = deduped;
+    }
+    var md = blocks.join('\n\n').replace(/\n{3,}/g, '\n\n').replace(/[ \t]+\n/g, '\n').trim();
+    return {
+      md: md ? md + '\n' : '',
+      images: stat.images,
+      missing: stat.missing,
+      relative: stat.relative,
+      unsupported: stat.unsupported,
+      headings: stat.headings,
+      recovered: stat.recovered
+    };
+  }
+
+  function convertDom(html, o, flags) {
+    flags = flags || {};
+    var opts = {
+      images: flags.skipImages ? false : (o.images !== false),
+      caption: o.caption !== false,
+      dedupe: o.dedupe !== false,
+      headings: o.headings !== false,
+      https: !!o.https,
+      capStyle: o.capStyle || 'em',
+      base: o.base || ''
+    };
     var source = prepHtml(html);
     var doc = new DOMParser().parseFromString(source, 'text/html');
     var base = docsBase(doc, opts);
     var stat = { images: [], missing: 0, relative: 0, unsupported: 0, headings: 0, recovered: 0 };
     var blocks = [], buf = '', seen = Object.create(null), seenImg = Object.create(null);
+    var holes = []; // placeholders kept in reading order when an <img> URL is not ready yet
 
     function flush() {
       var t = buf.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
@@ -604,9 +752,6 @@
       buf = '';
     }
     function push(b) { flush(); if (b) blocks.push(b); }
-    // u must already be noteUrl()'d when it comes from imageUrl(); emitBg notes itself.
-    // force=true (real <img>) keeps intentional duplicate photos in reading order;
-    // force=false (CSS background) still dedupes against URLs already emitted.
     function emitImage(u, alt, force) {
       if (!u) return false;
       if (!force && seenImg[u]) return false;
@@ -615,8 +760,6 @@
       push('![' + (alt || '') + '](' + u + ')');
       return true;
     }
-    // CSS background photos (common on card/grid pages) must be emitted HERE so
-    // they keep document order — never deferred to a trailing sweepRaw dump.
     function emitBg(node) {
       if (!opts.images || !node || !node.getAttribute) return;
       if (node.querySelector && node.querySelector('img')) return;
@@ -630,26 +773,14 @@
       if (!u || isPlaceholder(u) || !looksLikeImage(u)) return;
       emitImage(noteUrl(u, stat), '', false);
     }
-    // Second chance for a single <img>: re-run prepHtml on its own markup so a
-    // placeholder src can still be replaced without losing its position in the tree.
     function resolveImg(node) {
       var u = imageUrl(node, base, opts, stat);
       if (u) return u;
-      var rawTag = node.outerHTML || '';
-      if (!rawTag) return '';
-      try {
-        var fixed = prepHtml(rawTag);
-        var d2 = new DOMParser().parseFromString(fixed, 'text/html');
-        var im2 = d2.querySelector && d2.querySelector('img');
-        if (im2) u = imageUrl(im2, base, opts, stat);
-      } catch (e) {}
-      return u || '';
+      return urlFromImgTag(node.outerHTML || '', base, opts, stat);
     }
     function walkChildren(node) {
       for (var i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i]);
     }
-    // Unknown / custom wrappers: walk children in order. Leaf-like shells that only
-    // hold phrasing text flush as one paragraph (same as a plain <p>).
     function walkContainer(node, asPara) {
       emitBg(node);
       if (asPara) flush();
@@ -663,8 +794,6 @@
       var tag = node.nodeName, i;
       if (SKIP[tag]) return;
       if (tag === 'BR') {
-        // Hard line break from the source page becomes a paragraph boundary so
-        // news bodies that use <br><br> instead of <p> still split correctly.
         if (buf.replace(/\s+/g, '')) flush();
         else buf += '\n';
         return;
@@ -672,8 +801,15 @@
       if (tag === 'IMG') {
         if (!opts.images) return;
         var u = resolveImg(node);
-        if (u) emitImage(u, altOf(node), true);
-        else stat.missing++;
+        if (u) {
+          emitImage(u, altOf(node), true);
+        } else {
+          // Keep the slot in reading order; fill after walk from this tag / raw HTML.
+          var hole = '@@W2M' + holes.length + '@@';
+          holes.push({ hole: hole, alt: altOf(node), tag: node.outerHTML || '' });
+          push(hole);
+          stat.missing++;
+        }
         return;
       }
       if (tag === 'PICTURE') {
@@ -703,13 +839,12 @@
         return;
       }
       if (tag === 'BLOCKQUOTE') {
-        // Keep nested paragraphs/images in document order instead of flattening.
         flush();
         var before = blocks.length;
         walkChildren(node);
         flush();
         for (i = before; i < blocks.length; i++) {
-          if (!/^>/.test(blocks[i]) && !/^!\[/.test(blocks[i]) && !/^```/.test(blocks[i])) {
+          if (!/^>/.test(blocks[i]) && !/^!\[/.test(blocks[i]) && !/^```/.test(blocks[i]) && !/^@@W2M/.test(blocks[i])) {
             blocks[i] = '> ' + blocks[i].replace(/\n/g, '\n> ');
           }
         }
@@ -756,8 +891,6 @@
         buf += inline(node, base, opts, stat);
         return;
       }
-      // Custom elements (MSN consumption-page shells, web components, etc.):
-      // never collapse via inline() — that was the root cause of lost paragraph order.
       walkContainer(node, !hasBlockChild(node) && isPhraseOnly(node));
     }
 
@@ -765,9 +898,38 @@
     for (var k = 0; k < body.childNodes.length; k++) walk(body.childNodes[k]);
     flush();
 
-    // Last resort only: DOM walk found ZERO images. Trailing dumps destroy
-    // reading order, so never use this to backfill mid-article misses.
-    if (opts.images && stat.images.length === 0) {
+    // Fill holes in place (never move those images to the end).
+    if (holes.length) {
+      var rawTags = String(html || '').match(/<img\b[^>]*>/gi) || [];
+      var tagCursor = 0;
+      for (var hi = 0; hi < holes.length; hi++) {
+        var slot = holes[hi];
+        var filled = urlFromImgTag(slot.tag, base, opts, stat);
+        while (!filled && tagCursor < rawTags.length) {
+          var cand = urlFromImgTag(rawTags[tagCursor++], base, opts, stat);
+          if (cand && !seenImg[cand]) filled = cand;
+        }
+        if (filled) {
+          seenImg[filled] = 1;
+          stat.images.push(filled);
+          stat.recovered++;
+          if (stat.missing > 0) stat.missing--;
+          for (var bi = 0; bi < blocks.length; bi++) {
+            if (blocks[bi] === slot.hole) {
+              blocks[bi] = '![' + (slot.alt || '') + '](' + filled + ')';
+              break;
+            }
+          }
+        } else {
+          for (bi = 0; bi < blocks.length; bi++) {
+            if (blocks[bi] === slot.hole) { blocks.splice(bi, 1); break; }
+          }
+        }
+      }
+    }
+
+    // Truly orphan assets (e.g. <svg><image href>) with no <img> slot at all.
+    if (opts.images && stat.images.length === 0 && !holes.length) {
       var extra = sweepRaw(html, base, opts, stat);
       for (var ei = 0; ei < extra.length; ei++) {
         if (seenImg[extra[ei]]) continue;
@@ -776,6 +938,22 @@
         blocks.push('![](' + extra[ei] + ')');
       }
       stat.recovered = extra.length;
+    }
+
+    // If DOM walk still produced a trailing image dump (all photos after all
+    // text) but the clipboard fragment had them interleaved, rebuild by raw order.
+    if (!flags.skipImages && opts.images && rawHasInterleavedImgs(html)) {
+      var firstImg = -1, lastText = -1;
+      for (var xi = 0; xi < blocks.length; xi++) {
+        if (/^!\[[^\]]*\]\([^)]+\)\s*$/.test(blocks[xi])) {
+          if (firstImg < 0) firstImg = xi;
+        } else if (blocks[xi] && !/^@@W2M/.test(blocks[xi])) {
+          lastText = xi;
+        }
+      }
+      if (firstImg >= 0 && lastText >= 0 && firstImg > lastText) {
+        return convertRawOrder(html, o);
+      }
     }
 
     var md = blocks.join('\n\n').replace(/\n{3,}/g, '\n\n').replace(/[ \t]+\n/g, '\n').trim();
@@ -1011,10 +1189,10 @@
     var w = $('warnings');
     w.innerHTML = '';
     var msgs = [];
-    if (r.missing) msgs.push('有 ' + r.missing + ' 张图片在原文位置没读到地址（占位图或未识别的懒加载属性）。这些位置不会再被挪到文末；请点「复制诊断信息」把原始 img 标签发我。');
+    if (r.missing) msgs.push('有 ' + r.missing + ' 张图片在原文位置没读到地址（占位图或未识别的懒加载属性）。请点「复制诊断信息」把原始 img 标签发我。');
     if (r.relative) msgs.push('有 ' + r.relative + ' 个图片地址是相对路径、没有补全。在「高级」里填上来源网页地址再转一次即可。');
     if (r.unsupported) msgs.push('有 ' + r.unsupported + ' 个地址是本地或浏览器内部协议（file:/blob: 等），公众号无法使用，需回到原网页另存图片或换图床。');
-    if (r.recovered) msgs.push('正文 DOM 里一张图都没取到，已从原始 HTML 兜底补回 ' + r.recovered + ' 张（仅此情况下会集中排在文末）。若顺序仍不对，请点「复制诊断信息」发我。');
+    if (r.recovered) msgs.push('有 ' + r.recovered + ' 张图片是事后在原文位置补上的（懒加载地址）。若仍缺图，请点「复制诊断信息」发我。');
     if (!r.md) msgs.push('没有提取到内容，请确认复制的是网页正文，或改用「HTML 源码」输入。');
     if (!msgs.length) { w.hidden = true; return; }
     w.hidden = false;
