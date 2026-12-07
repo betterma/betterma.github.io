@@ -28,6 +28,13 @@
           "label": "公众号排版",
           "hint": "Markdown 写稿 · 主题预览 · 一键复制",
           "url": "md/"
+        },
+        {
+          "id": "pl-12",
+          "code": "PL-12 / CONVERT",
+          "label": "图文转 Markdown",
+          "hint": "网页复制 · 保留图片 · 一键粘贴",
+          "url": "web2md/"
         }
       ]
     },
