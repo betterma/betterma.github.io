@@ -62,15 +62,8 @@
           "id": "pl-04",
           "code": "PL-04 / BABY",
           "label": "葫芦宝手册",
-          "hint": "成长曲线 · 月龄便签",
+          "hint": "成长曲线 · 晚间年龄",
           "url": "https://betterma.github.io/pages/baby/"
-        },
-        {
-          "id": "pl-05",
-          "code": "PL-05 / JOURNAL",
-          "label": "葫芦包日记",
-          "hint": "晚间年龄推送",
-          "url": "https://betterma.github.io/pages/babyChat/"
         },
         {
           "id": "pl-11",
