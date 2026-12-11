@@ -122,7 +122,13 @@
           "code": "PL-09 / PAGES",
           "label": "Pages 交易台",
           "hint": "Binance · OKX · 发现",
-          "url": "https://betterma.github.io/pages/"
+          "url": "https://betterma.github.io/pages/",
+          "preview": {
+            "type": "iframe",
+            "src": "https://betterma.github.io/pages/",
+            "width": 920,
+            "height": 460
+          }
         }
       ]
     }

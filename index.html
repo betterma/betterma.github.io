@@ -147,6 +147,30 @@
     .card:hover .card-arrow { opacity: 1; transform: translate(2px, -2px); color: var(--accent); }
     .card[data-invalid-url] { border-style: dashed; }
 
+    /* —— 悬停预览浮层（iframe 懒加载） —— */
+    .nav-preview-pop {
+      position: fixed; z-index: 60; display: none;
+      flex-direction: column; overflow: hidden;
+      background: var(--surface); border: 1px solid var(--line-strong);
+      border-radius: 14px; box-shadow: 0 18px 50px rgba(22, 31, 44, 0.22);
+    }
+    .nav-preview-pop.is-open { display: flex; }
+    .nav-preview-bar {
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 13px; border-bottom: 1px solid var(--line);
+      font: 11px/1.2 var(--mono); color: var(--muted); letter-spacing: 0.04em;
+    }
+    .nav-preview-bar .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+    .nav-preview-frame-wrap { position: relative; width: 100%; flex: 1 1 auto; min-height: 0; }
+    .nav-preview-frame-wrap iframe {
+      width: 100%; height: 100%; border: 0; background: #080f17; display: block;
+    }
+    .nav-preview-loading {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      color: var(--muted); font: 12px/1.4 var(--sans);
+    }
+    .nav-preview-pop.is-loaded .nav-preview-loading { display: none; }
+
     .empty { padding: 22px; text-align: center; color: var(--muted); font-size: 13px;
       background: var(--surface); border: 1px dashed var(--line-strong); border-radius: var(--radius); }
 
@@ -410,6 +434,108 @@
         return text ? text.charAt(0).toUpperCase() : "?";
       }
 
+      // —— 悬停预览浮层：iframe 懒加载，移出后销毁 iframe 停掉内部脚本 ——
+      var PreviewPop = (function () {
+        var pop = null, frameWrap = null, barTitle = null, loading = null;
+        var hideTimer = null, activeSrc = null;
+
+        function ensure() {
+          if (pop) return;
+          pop = document.createElement("div");
+          pop.className = "nav-preview-pop";
+          barTitle = document.createElement("div");
+          barTitle.className = "nav-preview-bar";
+          barTitle.innerHTML = '<span class="dot"></span><span class="nav-preview-title">预览</span>';
+          frameWrap = document.createElement("div");
+          frameWrap.className = "nav-preview-frame-wrap";
+          loading = document.createElement("div");
+          loading.className = "nav-preview-loading";
+          loading.textContent = "正在加载预览…";
+          frameWrap.appendChild(loading);
+          pop.appendChild(barTitle);
+          pop.appendChild(frameWrap);
+          document.body.appendChild(pop);
+          pop.addEventListener("mouseenter", cancelHide);
+          pop.addEventListener("mouseleave", scheduleHide);
+        }
+
+        function cancelHide() { clearTimeout(hideTimer); hideTimer = null; }
+        function scheduleHide() { cancelHide(); hideTimer = setTimeout(hide, 240); }
+
+        function destroyFrame() {
+          var old = frameWrap && frameWrap.querySelector("iframe");
+          if (old) old.remove();
+          pop && pop.classList.remove("is-loaded");
+          activeSrc = null;
+        }
+
+        function hide() {
+          cancelHide();
+          if (!pop) return;
+          pop.classList.remove("is-open");
+          destroyFrame();
+        }
+
+        function intercept(iframe) {
+          try {
+            var doc = iframe.contentDocument;
+            if (!doc) return;
+            doc.querySelectorAll("a[href]").forEach(function (a) {
+              a.addEventListener("click", function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (a.href) window.open(a.href, "_blank", "noopener,noreferrer");
+              });
+            });
+          } catch (_) { /* 跨域时不拦截 */ }
+        }
+
+        function show(card, link, preview) {
+          ensure();
+          var src = String(preview.src || link.url || "");
+          var title = String(link.label || "预览");
+          barTitle.querySelector(".nav-preview-title").textContent = title + " · 预览";
+
+          if (activeSrc !== src) {
+            destroyFrame();
+            var iframe = document.createElement("iframe");
+            iframe.src = src;
+            iframe.title = title;
+            iframe.loading = "lazy";
+            iframe.addEventListener("load", function () {
+              pop.classList.add("is-loaded");
+              intercept(iframe);
+            });
+            frameWrap.appendChild(iframe);
+            activeSrc = src;
+          }
+
+          var w = parseInt(preview.width, 10) || 920;
+          var h = parseInt(preview.height, 10) || 460;
+          pop.style.width = Math.min(w, window.innerWidth - 24) + "px";
+          pop.style.height = Math.min(h, window.innerHeight - 40) + "px";
+          pop.classList.add("is-open");
+
+          var rect = card.getBoundingClientRect();
+          var pw = pop.offsetWidth, ph = pop.offsetHeight;
+          var left = Math.max(12, Math.min(rect.left, window.innerWidth - pw - 12));
+          var top = rect.bottom + 10;
+          if (top + ph > window.innerHeight - 12) top = Math.max(12, rect.top - ph - 10);
+          pop.style.left = left + "px";
+          pop.style.top = top + "px";
+        }
+
+        return {
+          attach: function (card, link) {
+            if (editing || !link.preview) return;
+            if (window.matchMedia && !window.matchMedia("(hover:hover)").matches) return;
+            card.addEventListener("mouseenter", function () { show(card, link, link.preview); });
+            card.addEventListener("mouseleave", scheduleHide);
+          },
+          hide: hide
+        };
+      })();
+
       function normalize(data) {
         var raw = data && Array.isArray(data.groups) ? data : FALLBACK;
         return {
@@ -427,7 +553,8 @@
                   code: String(link.code || "LINK"),
                   label: String(link.label || "新导航"),
                   hint: String(link.hint || ""),
-                  url: String(link.url || "")
+                  url: String(link.url || ""),
+                  preview: link.preview && typeof link.preview === "object" ? link.preview : null
                 };
               })
             };
@@ -638,6 +765,7 @@
               arrow.className = "card-arrow"; arrow.textContent = "↗";
               card.appendChild(arrow);
             }
+            PreviewPop.attach(card, link);
             grid.appendChild(card);
           });
 
@@ -680,6 +808,7 @@
 
       function setEditing(next) {
         editing = next;
+        if (editing) PreviewPop.hide();
         document.body.classList.toggle("editing", editing);
         if (editToggle) editToggle.textContent = editing ? "完成编辑" : "编辑布局";
         if (searchInput) {
