@@ -267,6 +267,33 @@
       display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     }
 
+    /* —— 全局保险库密码门（未解锁不给只读页） —— */
+    body.locked .topbar, body.locked .shell, body.locked .footer { display: none; }
+    .vault-gate {
+      position: fixed; inset: 0; z-index: 40; display: flex;
+      align-items: center; justify-content: center; padding: 20px;
+      background: rgba(29, 36, 48, .55);
+    }
+    .vault-gate[hidden] { display: none !important; }
+    .vault-panel {
+      width: min(420px, 100%); background: var(--surface);
+      border: 1px solid var(--line); border-radius: 14px;
+      padding: 18px 16px 14px; box-shadow: 0 18px 48px rgba(0, 0, 0, .35);
+    }
+    .vault-panel h2 { margin: 0 0 6px; font-size: 17px; font-weight: 650; }
+    .vault-lede { margin: 0 0 14px; font-size: 12px; line-height: 1.45; color: var(--ink-2); }
+    .vault-field { margin-bottom: 10px; }
+    .vault-field label { display: block; margin: 0 0 4px; font-size: 12px; color: var(--ink-2); }
+    .vault-field input[type="password"] {
+      width: 100%; height: 36px; border: 1px solid var(--line-strong); border-radius: 8px;
+      background: var(--surface-alt); color: var(--ink); padding: 0 10px; font-size: 14px;
+    }
+    .vault-field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .vault-remember { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
+    .vault-err { margin: 8px 0 0; font-size: 12px; color: var(--danger); min-height: 1.2em; }
+    .vault-actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 12px; }
+    .vault-seal { margin-right: auto; font-size: 12px; color: var(--ink-2); }
+
     @media (max-width: 640px) {
       .topbar-inner, .shell, .footer { padding-left: 16px; padding-right: 16px; }
       .overview { grid-template-columns: 1fr; align-items: start; }
@@ -353,6 +380,27 @@
     </div>
   </div>
 
+  <!-- 全局保险库密码门 -->
+  <div class="vault-gate" id="bootGate" hidden role="dialog" aria-modal="true" aria-labelledby="bootTitle">
+    <div class="vault-panel">
+      <h2 id="bootTitle">输入密码</h2>
+      <p class="vault-lede" id="bootLede"></p>
+      <div class="vault-field">
+        <label for="bootPass">密码</label>
+        <input id="bootPass" type="password" autocomplete="current-password" placeholder="解密密码">
+      </div>
+      <label class="vault-remember">
+        <input type="checkbox" id="bootRemember" checked>
+        记住密码（下次自动解锁）
+      </label>
+      <p class="vault-err" id="bootErr" aria-live="polite"></p>
+      <div class="vault-actions">
+        <a class="vault-seal" id="bootSeal" href="https://betterma.github.io/pages/vault-seal.html" target="_blank" rel="noopener noreferrer">还没有密文？去封存</a>
+        <button class="btn primary" id="bootConfirm" type="button">解锁</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="github-token-vault.js"></script>
@@ -398,6 +446,76 @@
       var config = null;
       var editing = false;
       var toastTimer = null;
+
+      function $(id) { return document.getElementById(id); }
+
+      // —— 全局保险库门禁：未解锁不读取配置、不展示只读页 ——
+      function showBootGate() {
+        var gate = $("bootGate"), err = $("bootErr"), lede = $("bootLede"), seal = $("bootSeal");
+        var v = window.GithubTokenVault;
+        if (!gate) return;
+        if (err) err.textContent = "";
+        if (lede) {
+          lede.textContent = v && v.hasBlob()
+            ? "输入密码解锁后查看导航；勾选记住后下次自动解锁。"
+            : "还没有加密好的 Token，请先完成封存。";
+        }
+        if (seal) seal.style.visibility = v && v.hasBlob() ? "hidden" : "visible";
+        gate.hidden = false;
+        var pass = $("bootPass");
+        if (pass) { pass.value = ""; pass.focus(); }
+      }
+      function hideBootGate() {
+        var gate = $("bootGate");
+        if (gate) gate.hidden = true;
+      }
+
+      /** 已解锁 resolve(true)；未解锁停留在密码门，解锁成功才 resolve(true)。 */
+      function ensureUnlocked() {
+        return new Promise(function (resolve) {
+          var v = window.GithubTokenVault;
+          if (!v) { toast("GithubTokenVault 未加载", true); resolve(false); return; }
+          (async function () {
+            try {
+              if (v.isUnlocked()) { resolve(true); return; }
+              if (await v.tryAutoUnlock()) { resolve(true); return; }
+            } catch (_) { /* 落到密码门 */ }
+
+            showBootGate();
+            var submit = $("bootConfirm"),
+              pass = $("bootPass"), err = $("bootErr"), remember = $("bootRemember");
+
+            function cleanup() {
+              if (submit) submit.onclick = null;
+              if (pass) pass.onkeydown = null;
+            }
+
+            async function onSubmit() {
+              if (err) err.textContent = "";
+              var pw = pass ? pass.value : "";
+              var rem = !!(remember && remember.checked);
+              try {
+                if (!v.hasBlob()) throw new Error("尚未封存：请先生成密文并写入代码");
+                if (!pw) throw new Error("请输入密码");
+                await v.unlock(String(pw), { remember: rem });
+                cleanup();
+                hideBootGate();
+                document.body.classList.remove("locked");
+                resolve(true);
+              } catch (e) {
+                if (err) err.textContent = (e && e.message) || "解锁失败";
+              }
+            }
+
+            if (submit) submit.onclick = function () { void onSubmit(); };
+            if (pass) {
+              pass.onkeydown = function (event) {
+                if (event.key === "Enter") { event.preventDefault(); void onSubmit(); }
+              };
+            }
+          })();
+        });
+      }
 
       function toast(message, isError) {
         if (!toastEl) return;
@@ -855,6 +973,9 @@
       }
 
       async function init() {
+        document.body.classList.add("locked");
+        var ok = await ensureUnlocked();
+        if (!ok) return;
         var loaded = window.NavAdmin ? await window.NavAdmin.loadStatic() : null;
         config = normalize(loaded || FALLBACK);
         if (!loaded) toast("配置读取失败，已使用默认数据", true);
