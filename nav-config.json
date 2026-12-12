@@ -71,6 +71,13 @@
           "label": "Rent & Bills",
           "hint": "Monthly bills · category trends",
           "url": "expense/"
+        },
+        {
+          "id": "pl-13",
+          "code": "PL-13 / HABIT",
+          "label": "自律打卡",
+          "hint": "每日打卡 · GitHub 风格热力统计",
+          "url": "habit/"
         }
       ]
     },

@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>自律打卡 · 蚂蚱导航</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f5f6f8;
+    --surface: #ffffff;
+    --surface-alt: #fafbfc;
+    --line: #e5e8ed;
+    --line-strong: #d3d9e2;
+    --ink: #1d2430;
+    --ink-2: #4a5566;
+    --muted: #8993a3;
+    --accent: #3b6fe0;
+    --accent-soft: #edf3ff;
+    --danger: #d64545;
+    --success: #1f9d63;
+    --radius: 10px;
+    --shadow: 0 1px 2px rgba(22,31,44,.05), 0 4px 14px rgba(22,31,44,.04);
+    --shadow-hover: 0 6px 20px rgba(22,31,44,.10);
+    --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; color: var(--ink); font-family: var(--sans);
+    background: var(--bg); -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; text-decoration: none; }
+
+  /* —— 顶栏 —— */
+  .topbar {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(255,255,255,.92); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-inner {
+    max-width: 1080px; margin: 0 auto; padding: 14px 24px;
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 8px; flex: 0 0 auto;
+    background: var(--accent); color: #fff; display: grid; place-items: center;
+    font: 700 14px/1 var(--sans);
+  }
+  .brand-name { font-size: 15px; font-weight: 650; }
+  .brand-sub { font-size: 11px; color: var(--muted); }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  .btn {
+    border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-2);
+    padding: 7px 13px; border-radius: 7px; cursor: pointer;
+    font: 500 12px/1.3 var(--sans); white-space: nowrap;
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn.primary:hover { background: #2f60c9; color: #fff; }
+  .btn.danger-ghost:hover { border-color: var(--danger); color: var(--danger); }
+  .btn:disabled { opacity: .5; cursor: wait; }
+  .badge {
+    font: 11px/1 var(--mono); padding: 5px 10px; border-radius: 20px;
+    background: #eef0f4; color: var(--ink-2); white-space: nowrap;
+  }
+  .badge.ok { background: #e8f7f0; color: var(--success); }
+  .badge.warn { background: #fff1e8; color: #c2622a; }
+
+  .shell { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+
+  /* —— 概览 —— */
+  .overview { display: flex; align-items: end; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 22px; }
+  .overview h1 { font-size: 26px; font-weight: 700; letter-spacing: -.01em; margin-bottom: 6px; }
+  .overview p { color: var(--ink-2); font-size: 13.5px; line-height: 1.6; max-width: 560px; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; }
+  .stat {
+    min-width: 92px; padding: 13px 15px; background: var(--surface);
+    border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  }
+  .stat b { display: block; font-size: 22px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 11px; color: var(--muted); }
+
+  .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; }
+  .toolbar-hint { font-size: 12px; color: var(--muted); }
+
+  /* —— 类目卡片 —— */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; max-width: 880px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 18px; transition: box-shadow .18s, border-color .18s;
+  }
+  .card:hover { box-shadow: var(--shadow-hover); }
+  .card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .icon-badge {
+    width: 42px; height: 42px; border-radius: 12px; flex: 0 0 auto;
+    display: grid; place-items: center; font-size: 21px;
+    background: var(--accent-soft);
+  }
+  .card-title { flex: 1 1 auto; min-width: 0; }
+  .card-title .name { font-size: 15.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card-title .meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .head-actions { display: flex; align-items: center; gap: 6px; }
+  .icon-btn {
+    width: 30px; height: 30px; border: 1px solid transparent; background: transparent;
+    border-radius: 8px; cursor: pointer; color: var(--muted); font-size: 14px;
+    display: grid; place-items: center; transition: all .15s;
+  }
+  .icon-btn:hover { background: var(--surface-alt); color: var(--ink); border-color: var(--line); }
+  .icon-btn.danger:hover { color: var(--danger); border-color: #f3c6c6; background: #fdf1f1; }
+
+  .mini-stats { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+  .mini-stats .ms { font-size: 12px; color: var(--ink-2); }
+  .mini-stats .ms b { font-variant-numeric: tabular-nums; color: var(--ink); }
+  .streak-badge {
+    display: inline-flex; align-items: center; gap: 4px; font: 600 11px/1 var(--sans);
+    color: #c2622a; background: #fff1e8; padding: 4px 9px; border-radius: 20px;
+  }
+
+  /* —— 热力图 —— */
+  .heat-scroll { overflow-x: auto; padding: 2px 0 4px; }
+  .heatmap { display: grid; grid-template-columns: 16px auto; gap: 4px 6px; min-width: max-content; }
+  .heat-rows { display: grid; grid-template-rows: repeat(7, 12px); row-gap: 3px; align-items: center; }
+  .heat-row-label { font: 10px/1 var(--mono); color: var(--muted); }
+  .heat-cols { display: grid; grid-auto-flow: column; grid-auto-columns: 12px; gap: 3px; }
+  .heat-col { display: grid; grid-template-rows: repeat(7, 12px); row-gap: 3px; }
+  .cell {
+    width: 12px; height: 12px; border-radius: 3px; background: #ebedf0;
+    border: none; padding: 0; cursor: pointer; transition: transform .1s;
+  }
+  .cell:hover { transform: scale(1.25); }
+  .cell.future { cursor: default; background: #f3f4f6; }
+  .cell.today { outline: 1.5px solid var(--ink-2); outline-offset: 1px; }
+  .legend { display: flex; align-items: center; gap: 4px; margin-top: 10px; font-size: 11px; color: var(--muted); }
+  .legend .cell { width: 10px; height: 10px; cursor: default; }
+  .legend .cell:hover { transform: none; }
+
+  .card-foot { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+  .check-today { margin-left: auto; }
+  .check-today.done { background: #e8f7f0; border-color: #b7e6cf; color: var(--success); }
+
+  /* —— 空状态 —— */
+  .empty {
+    text-align: center; padding: 60px 20px; color: var(--muted);
+    background: var(--surface); border: 1px dashed var(--line-strong); border-radius: var(--radius);
+  }
+  .empty .big { font-size: 34px; margin-bottom: 10px; }
+  .empty p { font-size: 13px; line-height: 1.8; }
+
+  /* —— 弹窗 —— */
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 40; background: rgba(29,36,48,.42);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+    backdrop-filter: blur(3px);
+  }
+  .modal-mask.open { display: flex; }
+  .modal {
+    background: var(--surface); border-radius: 14px; width: 100%; max-width: 460px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.22); overflow: hidden;
+    max-height: calc(100vh - 40px); display: flex; flex-direction: column;
+  }
+  .modal-head { padding: 18px 20px 0; }
+  .modal-head h3 { font-size: 16px; font-weight: 650; }
+  .modal-body { padding: 16px 20px; overflow-y: auto; }
+  .modal-foot { padding: 14px 20px 18px; display: flex; justify-content: flex-end; gap: 10px; }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 7px; font-weight: 600; }
+  .field input[type="text"] {
+    width: 100%; padding: 10px 12px; font: 13px/1.4 var(--sans); color: var(--ink);
+    background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px;
+  }
+  .field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  .icon-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; }
+  .icon-option {
+    aspect-ratio: 1; border: 1px solid var(--line); background: var(--surface-alt);
+    border-radius: 10px; font-size: 19px; display: grid; place-items: center; cursor: pointer;
+    transition: all .13s;
+  }
+  .icon-option:hover { border-color: var(--accent); }
+  .icon-option.sel { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .color-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .color-option {
+    width: 30px; height: 30px; border-radius: 50%; cursor: pointer; border: 2px solid transparent;
+    transition: transform .12s;
+  }
+  .color-option:hover { transform: scale(1.1); }
+  .color-option.sel { border-color: var(--ink); box-shadow: 0 0 0 3px var(--surface); }
+
+  .sync-msg { font-size: 12px; color: var(--ink-2); line-height: 1.7; }
+  .sync-msg.error { color: var(--danger); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(12px);
+    background: rgba(29,36,48,.94); color: #fff; padding: 10px 18px; border-radius: 8px;
+    font-size: 12.5px; opacity: 0; transition: opacity .2s, transform .2s;
+    pointer-events: none; z-index: 50; max-width: 80vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.error { background: #b33939; }
+
+  @media (max-width: 640px) {
+    .shell { padding: 20px 14px 56px; }
+    .grid { grid-template-columns: 1fr; }
+    .overview h1 { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../">
+      <span class="brand-mark">M</span>
+      <span class="brand-name">自律打卡</span>
+      <span class="brand-sub">HABIT</span>
+    </a>
+    <div class="topbar-right">
+      <span class="badge" id="syncBadge">读取中…</span>
+      <button class="btn" id="btnReload" type="button">刷新</button>
+      <button class="btn" id="btnUnlock" type="button">解锁保存</button>
+      <button class="btn primary" id="btnSave" type="button">保存到 GitHub</button>
+    </div>
+  </div>
+</div>
+
+<div class="shell">
+  <div class="overview">
+    <div>
+      <h1>自律打卡</h1>
+      <p>自建打卡类目，按天记录；热力图沿用 GitHub 贡献图样式，数据保存在本仓库 <code>habit/data.json</code>，跨设备同步并保留提交历史。</p>
+    </div>
+    <div class="stats" id="overviewStats"></div>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn primary" id="btnNew" type="button">＋ 新建打卡类目</button>
+    <span class="toolbar-hint">点击格子可补记 / 取消当天打卡；今天的格子已加描边。</span>
+  </div>
+
+  <div id="cardGrid"></div>
+</div>
+
+<!-- 类目编辑弹窗 -->
+<div class="modal-mask" id="itemModal">
+  <div class="modal">
+    <div class="modal-head"><h3 id="itemModalTitle">新建打卡类目</h3></div>
+    <div class="modal-body">
+      <div class="field">
+        <label for="itemName">名称</label>
+        <input type="text" id="itemName" maxlength="20" placeholder="例如：早起、跑步、背单词">
+      </div>
+      <div class="field">
+        <label>选择图标</label>
+        <div class="icon-grid" id="iconGrid"></div>
+      </div>
+      <div class="field">
+        <label>颜色（可选）</label>
+        <div class="color-row" id="colorRow"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="itemCancel" type="button">取消</button>
+      <button class="btn primary" id="itemSave" type="button">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 解锁弹窗 -->
+<div class="modal-mask" id="unlockModal">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-head"><h3>解锁保存权限</h3></div>
+    <div class="modal-body">
+      <div class="field">
+        <label for="unlockPass">GitHub 保险库密码</label>
+        <input type="text" id="unlockPass" autocomplete="off" placeholder="与记忆页 / 导航页同款密码">
+      </div>
+      <p class="sync-msg" id="unlockMsg"></p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="unlockCancel" type="button">取消</button>
+      <button class="btn primary" id="unlockConfirm" type="button">解锁</button>
+    </div>
+  </div>
+</div>
+
+<!-- 删除确认 -->
+<div class="modal-mask" id="deleteModal">
+  <div class="modal" style="max-width:360px">
+    <div class="modal-head"><h3>删除该类目？</h3></div>
+    <div class="modal-body">
+      <p class="sync-msg" id="deleteMsg">删除后该类目的全部打卡记录将一并移除，且不可恢复。</p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="deleteCancel" type="button">取消</button>
+      <button class="btn danger-ghost" id="deleteConfirm" type="button">删除</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="../github-token-vault.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  // —— 仓库常量 ——
+  var OWNER = "betterma";
+  var REPO = "betterma.github.io";
+  var PATH = "habit/data.json";
+  var API = "https://api.github.com/repos/" + OWNER + "/" + REPO;
+
+  var ICONS = [
+    "🏃", "🏋️", "🚶", "🤸", "🏊", "🚴", "💪", "🧘",
+    "🏀", "🏸", "🏐", "🥗", "💧", "😴", "🦷", "🥤",
+    "📖", "✍️", "🧠", "💻", "🎯", "📚", "🔬", "🗒️",
+    "🌱", "🎨", "🎵", "📝", "🌅", "🌙", "☀️", "🧹",
+    "🛒", "💰", "⏰", "🧴", "✅", "🙏", "🌿", "☕",
+    "😊", "🔥", "🧩", "📌"
+  ];
+  var COLORS = ["#3b6fe0", "#1f9d63", "#f59e0b", "#c13d6b", "#7c3aed", "#0ea5b7", "#e0533b", "#64748b"];
+
+  // —— 状态 ——
+  var state = { version: 1, updatedAt: null, items: [] };
+  var lastSha = null;
+  var dirty = false;
+  var busy = false;
+  var saveTimer = null;
+  var editingId = null;
+  var deletingId = null;
+  var pickedIcon = ICONS[0];
+  var pickedColor = COLORS[0];
+
+  // —— DOM ——
+  function $(id) { return document.getElementById(id); }
+  var grid = $("cardGrid");
+  var badge = $("syncBadge");
+
+  // —— 工具 ——
+  function toast(msg, isError) {
+    var t = $("toast");
+    t.textContent = msg;
+    t.className = "toast" + (isError ? " error" : " show");
+    clearTimeout(t._timer);
+    t._timer = setTimeout(function () { t.className = "toast"; }, 3200);
+  }
+
+  function uid() {
+    return "habit-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+  }
+
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  function dateKey(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function todayKey() { return dateKey(new Date()); }
+  function parseKey(k) { var p = k.split("-"); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); }
+  function addDays(d, n) { var x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
+  function addDaysKey(k, n) { return dateKey(addDays(parseKey(k), n)); }
+  function fmtKey(k) {
+    var d = parseKey(k);
+    var today = todayKey();
+    if (k === today) return "今天";
+    if (k === addDaysKey(today, -1)) return "昨天";
+    if (k === addDaysKey(today, -2)) return "前天";
+    return (d.getMonth() + 1) + "月" + d.getDate() + "日";
+  }
+
+  // 颜色混合：t=0 原色，t=1 混白
+  function mixWhite(hex, t) {
+    var h = hex.replace("#", "");
+    if (h.length === 3) h = h.split("").map(function (c) { return c + c; }).join("");
+    var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+    r = Math.round(r + (255 - r) * t); g = Math.round(g + (255 - g) * t); b = Math.round(b + (255 - b) * t);
+    return "rgb(" + r + "," + g + "," + b + ")";
+  }
+  function levelColor(hex, level) {
+    if (level <= 0) return "#ebedf0";
+    var t = [0, 0.72, 0.45, 0.22, 0][Math.min(level, 4)];
+    return mixWhite(hex, t);
+  }
+
+  // —— 保险库 ——
+  function vault() {
+    return (typeof globalThis !== "undefined" && globalThis.GithubTokenVault) ||
+           (typeof window !== "undefined" && window.GithubTokenVault) || null;
+  }
+  function getToken() {
+    var v = vault();
+    if (!v || !v.isUnlocked()) return "";
+    try { return String(v.getToken() || "").trim(); } catch (_) { return ""; }
+  }
+  function isUnlocked() { return !!getToken(); }
+
+  // —— 数据规整 ——
+  function normalizeItems(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.map(function (it, i) {
+      if (!it || typeof it !== "object") return null;
+      var checkins = {};
+      if (it.checkins && typeof it.checkins === "object") {
+        Object.keys(it.checkins).forEach(function (k) {
+          var v = Number(it.checkins[k]);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(k) && v > 0) checkins[k] = v;
+        });
+      }
+      return {
+        id: String(it.id || uid()),
+        name: String(it.name || "未命名").trim().slice(0, 20),
+        icon: String(it.icon || ICONS[0]),
+        color: COLORS.indexOf(it.color) >= 0 ? it.color : COLORS[0],
+        createdAt: Number(it.createdAt) || Date.now() - i,
+        checkins: checkins
+      };
+    }).filter(Boolean);
+  }
+
+  function loadStatic() {
+    badge.textContent = "读取中…";
+    fetch("./data.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (d) {
+        state.items = normalizeItems(d && d.items);
+        state.updatedAt = d && d.updatedAt ? d.updatedAt : null;
+        lastSha = null;
+        dirty = false;
+        render();
+        refreshBadge();
+      })
+      .catch(function () {
+        state.items = [];
+        render();
+        refreshBadge();
+        toast("本地暂无数据，可新建类目后保存到 GitHub", false);
+      });
+  }
+
+  function refreshBadge() {
+    if (busy) { badge.textContent = "保存中…"; badge.className = "badge warn"; return; }
+    if (isUnlocked()) {
+      badge.textContent = dirty ? "已改动 · 待保存" : "已解锁 · 已同步";
+      badge.className = "badge " + (dirty ? "warn" : "ok");
+    } else {
+      badge.textContent = dirty ? "未解锁 · 改动仅本地" : "未解锁 · 只读";
+      badge.className = "badge " + (dirty ? "warn" : "");
+    }
+  }
+
+  // —— 统计 ——
+  function totalDays(item) {
+    return Object.keys(item.checkins).filter(function (k) { return item.checkins[k] > 0; }).length;
+  }
+  function currentStreak(checkins) {
+    var keys = checkins || {};
+    var cursor = keys[todayKey()] ? todayKey() : addDaysKey(todayKey(), -1);
+    var streak = 0;
+    while (keys[cursor] && keys[cursor] > 0) { streak++; cursor = addDaysKey(cursor, -1); }
+    return streak;
+  }
+  function bestStreak(checkins) {
+    var days = Object.keys(checkins || {}).filter(function (k) { return checkins[k] > 0; }).sort();
+    if (!days.length) return 0;
+    var best = 1, run = 1;
+    for (var i = 1; i < days.length; i++) {
+      var diff = Math.round((parseKey(days[i]) - parseKey(days[i - 1])) / 86400000);
+      run = diff === 1 ? run + 1 : 1;
+      if (run > best) best = run;
+    }
+    return best;
+  }
+  function last7Count(checkins) {
+    var n = 0;
+    for (var i = 0; i < 7; i++) { if (checkins[addDaysKey(todayKey(), -i)] > 0) n++; }
+    return n;
+  }
+
+  // —— 渲染：概览 ——
+  function renderOverview() {
+    var items = state.items;
+    var totalCheckins = items.reduce(function (s, it) { return s + totalDays(it); }, 0);
+    var today = todayKey();
+    var doneToday = items.filter(function (it) { return it.checkins[today] > 0; }).length;
+    var bestAll = items.reduce(function (m, it) { return Math.max(m, bestStreak(it.checkins)); }, 0);
+    $("overviewStats").innerHTML =
+      stat(items.length, "进行中类目") +
+      stat(totalCheckins, "累计打卡") +
+      stat(doneToday + "/" + items.length, "今日完成") +
+      stat(bestAll, "最长连续 · 天");
+    function stat(v, label) {
+      return '<div class="stat"><b>' + v + "</b><span>" + label + "</span></div>";
+    }
+  }
+
+  // —— 渲染：热力图 ——
+  function heatmapHtml(item) {
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var dow = (today.getDay() + 6) % 7; // 周一=0
+    var monday = addDays(today, -dow);
+    var cols = [];
+    for (var w = 52; w >= 0; w--) {
+      var col = [];
+      for (var d = 0; d < 7; d++) {
+        var date = addDays(monday, -w * 7 + d);
+        var key = dateKey(date);
+        var future = date > today;
+        var count = Number(item.checkins[key]) || 0;
+        col.push({ key: key, future: future, count: count, today: key === todayKey() });
+      }
+      cols.push(col);
+    }
+    var rowLabel = { 0: "一", 2: "三", 4: "五", 6: "日" };
+    var labels = '<div class="heat-rows">' + [0, 1, 2, 3, 4, 5, 6].map(function (r) {
+      return '<span class="heat-row-label">' + (rowLabel[r] || "") + "</span>";
+    }).join("") + "</div>";
+
+    var colsHtml = cols.map(function (col) {
+      var cells = col.map(function (c) {
+        var level = c.count >= 3 ? 3 : c.count === 2 ? 2 : c.count === 1 ? 1 : 0;
+        var cls = "cell" + (c.future ? " future" : "") + (c.today ? " today" : "");
+        var style = c.future ? "" : ' style="background:' + levelColor(item.color, level) + '"';
+        var title = c.future ? "" : ' title="' + c.key + " · 打卡 " + c.count + " 次" + '"';
+        var attr = c.future ? "data-future=1" : 'data-key="' + c.key + '"';
+        return '<button type="button" class="' + cls + '"' + style + title + " " + attr + "></button>";
+      }).join("");
+      return '<div class="heat-col">' + cells + "</div>";
+    }).join("");
+
+    return '<div class="heat-scroll"><div class="heatmap">' + labels +
+      '<div class="heat-cols">' + colsHtml + "</div></div></div>" +
+      '<div class="legend"><span>少</span>' +
+      [0, 1, 2, 3].map(function (lv) {
+        return '<span class="cell" style="background:' + levelColor(item.color, lv) + '"></span>';
+      }).join("") + "<span>多</span></div>";
+  }
+
+  // —— 渲染：卡片 ——
+  function render() {
+    renderOverview();
+    if (!state.items.length) {
+      grid.innerHTML = '<div class="empty"><div class="big">🌱</div><p>还没有打卡类目。<br>点击上方「新建打卡类目」，选一个图标开始记录吧。</p></div>';
+      return;
+    }
+    grid.innerHTML = state.items.map(function (item) {
+      var streak = currentStreak(item.checkins);
+      var best = bestStreak(item.checkins);
+      var lastKey = Object.keys(item.checkins).sort().pop();
+      var todayDone = item.checkins[todayKey()] > 0;
+      return (
+        '<div class="card" data-id="' + item.id + '">' +
+          '<div class="card-head">' +
+            '<div class="icon-badge" style="background:' + mixWhite(item.color, 0.86) + '">' + item.icon + "</div>" +
+            '<div class="card-title">' +
+              '<div class="name">' + escapeHtml(item.name) + "</div>" +
+              '<div class="meta">' + (lastKey ? "最近 " + fmtKey(lastKey) : "还未打卡") + "</div>" +
+            "</div>" +
+            '<div class="head-actions">' +
+              '<button class="icon-btn" data-action="edit" title="编辑" type="button">✏️</button>' +
+              '<button class="icon-btn danger" data-action="delete" title="删除" type="button">🗑️</button>' +
+            "</div>" +
+          "</div>" +
+          '<div class="mini-stats">' +
+            '<span class="ms">累计 <b>' + totalDays(item) + "</b> 天</span>" +
+            '<span class="ms">连续 <b>' + streak + "</b> 天</span>" +
+            '<span class="ms">最长 <b>' + best + "</b> 天</span>" +
+            '<span class="ms">近 7 天 <b>' + last7Count(item.checkins) + "</b>/7</span>" +
+          "</div>" +
+          heatmapHtml(item) +
+          '<div class="card-foot">' +
+            (streak > 0 ? '<span class="streak-badge">🔥 ' + streak + " 天连续</span>" : "") +
+            '<button class="btn check-today ' + (todayDone ? "done" : "") + '" data-action="toggle-today" type="button">' +
+              (todayDone ? "✓ 今日已打卡" : "今天打卡") +
+            "</button>" +
+          "</div>" +
+        "</div>"
+      );
+    }).join("");
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  // —— 变更与持久化 ——
+  function mutate() {
+    dirty = true;
+    render();
+    refreshBadge();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(autoSave, 900);
+  }
+
+  function autoSave() {
+    if (!dirty) return;
+    if (!isUnlocked()) { refreshBadge(); return; } // 未解锁：保留本地改动，等手动解锁
+    saveToGitHub(false);
+  }
+
+  function encodeBase64(text) {
+    var bytes = new TextEncoder().encode(String(text));
+    var binary = "";
+    bytes.forEach(function (b) { binary += String.fromCharCode(b); });
+    return btoa(binary);
+  }
+
+  function apiHeaders() {
+    return {
+      Authorization: "Bearer " + getToken(),
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "Content-Type": "application/json"
+    };
+  }
+
+  function saveToGitHub(manual) {
+    if (busy) return;
+    var token = getToken();
+    if (!token) {
+      openUnlock();
+      return;
+    }
+    busy = true; refreshBadge();
+    var body = {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      items: state.items
+    };
+    var text = JSON.stringify(body, null, 2) + "\n";
+    var sha = null;
+
+    fetch(API + "/contents/" + PATH + "?ref=main&t=" + Date.now(), { headers: apiHeaders(), cache: "no-store" })
+      .then(function (r) {
+        if (r.status === 404) return null;
+        if (!r.ok) throw new Error("读取远端文件失败 HTTP " + r.status);
+        return r.json();
+      })
+      .then(function (cur) {
+        sha = cur && cur.sha ? cur.sha : null;
+        var payload = {
+          message: "更新自律打卡数据 · " + new Date().toISOString().slice(0, 16).replace("T", " "),
+          content: encodeBase64(text),
+          branch: "main"
+        };
+        if (sha) payload.sha = sha;
+        return fetch(API + "/contents/" + PATH, {
+          method: "PUT",
+          headers: apiHeaders(),
+          body: JSON.stringify(payload)
+        });
+      })
+      .then(function (r) {
+        if (!r.ok) throw new Error("写入失败 HTTP " + r.status);
+        return r.json();
+      })
+      .then(function (j) {
+        lastSha = (j && j.content && j.content.sha) || null;
+        dirty = false; busy = false;
+        refreshBadge();
+        toast(manual ? "已保存到 GitHub" : "改动已自动保存");
+      })
+      .catch(function (e) {
+        busy = false; refreshBadge();
+        var msg = (e && e.message) ? e.message : String(e);
+        if (/401|403/.test(msg)) toast("令牌失效，请重新解锁", true);
+        else toast("保存失败：" + msg, true);
+      });
+  }
+
+  // —— 交互：打卡 / 改类目 ——
+  function findItem(id) { return state.items.find(function (it) { return it.id === id; }); }
+
+  function toggleCheckin(item, key) {
+    if (!key) return;
+    var cur = Number(item.checkins[key]) || 0;
+    if (cur > 0) { delete item.checkins[key]; }
+    else { item.checkins[key] = 1; }
+    mutate();
+  }
+
+  function openItemModal(item) {
+    editingId = item ? item.id : null;
+    pickedIcon = item ? item.icon : ICONS[0];
+    pickedColor = item ? item.color : COLORS[0];
+    $("itemModalTitle").textContent = item ? "编辑打卡类目" : "新建打卡类目";
+    $("itemName").value = item ? item.name : "";
+    renderIconGrid();
+    renderColorRow();
+    $("itemModal").classList.add("open");
+    setTimeout(function () { $("itemName").focus(); }, 60);
+  }
+
+  function renderIconGrid() {
+    $("iconGrid").innerHTML = ICONS.map(function (ic) {
+      return '<button type="button" class="icon-option' + (ic === pickedIcon ? " sel" : "") + '" data-icon="' + ic + '">' + ic + "</button>";
+    }).join("");
+  }
+  function renderColorRow() {
+    $("colorRow").innerHTML = COLORS.map(function (c) {
+      return '<button type="button" class="color-option' + (c === pickedColor ? " sel" : "") + '" data-color="' + c + '" style="background:' + c + '"></button>';
+    }).join("");
+  }
+
+  function saveItem() {
+    var name = $("itemName").value.trim().slice(0, 20);
+    if (!name) { toast("请填写类目名称", true); return; }
+    if (editingId) {
+      var it = findItem(editingId);
+      if (it) { it.name = name; it.icon = pickedIcon; it.color = pickedColor; }
+    } else {
+      state.items.push({
+        id: uid(), name: name, icon: pickedIcon, color: pickedColor,
+        createdAt: Date.now(), checkins: {}
+      });
+    }
+    $("itemModal").classList.remove("open");
+    mutate();
+  }
+
+  function openDelete(item) {
+    deletingId = item.id;
+    $("deleteMsg").textContent = "删除后「" + item.name + "」的全部打卡记录将一并移除，且不可恢复。";
+    $("deleteModal").classList.add("open");
+  }
+
+  // —— 解锁 ——
+  function openUnlock() {
+    $("unlockPass").value = "";
+    $("unlockMsg").textContent = "";
+    $("unlockModal").classList.add("open");
+  }
+  async function confirmUnlock() {
+    var v = vault();
+    var pass = $("unlockPass").value;
+    if (!v) { $("unlockMsg").textContent = "保险库未加载，请检查 github-token-vault.js"; return; }
+    if (!pass) { $("unlockMsg").textContent = "请输入密码"; return; }
+    try {
+      await v.unlock(String(pass), { remember: true });
+      $("unlockModal").classList.remove("open");
+      refreshBadge();
+      toast("已解锁，可保存到 GitHub");
+      if (dirty) autoSave();
+    } catch (e) {
+      $("unlockMsg").textContent = "密码错误或密文损坏：" + (e && e.message ? e.message : e);
+    }
+  }
+
+  // —— 事件绑定 ——
+  $("btnNew").addEventListener("click", function () { openItemModal(null); });
+  $("itemCancel").addEventListener("click", function () { $("itemModal").classList.remove("open"); });
+  $("itemSave").addEventListener("click", saveItem);
+  $("iconGrid").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-icon]");
+    if (!b) return;
+    pickedIcon = b.dataset.icon;
+    renderIconGrid();
+  });
+  $("colorRow").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-color]");
+    if (!b) return;
+    pickedColor = b.dataset.color;
+    renderColorRow();
+  });
+
+  $("cardGrid").addEventListener("click", function (e) {
+    var card = e.target.closest(".card");
+    if (!card) return;
+    var id = card.dataset.id;
+    var item = findItem(id);
+    if (!item) return;
+    var cell = e.target.closest(".cell");
+    if (cell && !cell.dataset.future) { toggleCheckin(item, cell.dataset.key); return; }
+    var actionBtn = e.target.closest("[data-action]");
+    if (!actionBtn) return;
+    var act = actionBtn.dataset.action;
+    if (act === "edit") openItemModal(item);
+    else if (act === "delete") openDelete(item);
+    else if (act === "toggle-today") toggleCheckin(item, todayKey());
+  });
+
+  $("deleteCancel").addEventListener("click", function () { $("deleteModal").classList.remove("open"); });
+  $("deleteConfirm").addEventListener("click", function () {
+    state.items = state.items.filter(function (it) { return it.id !== deletingId; });
+    $("deleteModal").classList.remove("open");
+    mutate();
+  });
+
+  $("btnUnlock").addEventListener("click", openUnlock);
+  $("unlockCancel").addEventListener("click", function () { $("unlockModal").classList.remove("open"); });
+  $("unlockConfirm").addEventListener("click", confirmUnlock);
+  $("btnSave").addEventListener("click", function () { saveToGitHub(true); });
+  $("btnReload").addEventListener("click", function () { loadStatic(); toast("已从仓库重新加载"); });
+
+  // 启动：尝试自动解锁（记住的密码），再读静态数据
+  (async function init() {
+    try {
+      var v = vault();
+      if (v && v.tryAutoUnlock) await v.tryAutoUnlock();
+    } catch (_) {}
+    loadStatic();
+  })();
+})();
+</script>
+</body>
+</html>
