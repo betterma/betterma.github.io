@@ -194,6 +194,32 @@
   .sync-msg { font-size: 12px; color: var(--ink-2); line-height: 1.7; }
   .sync-msg.error { color: var(--danger); }
 
+  /* —— 保险库密码门（沿用钉子页交互） —— */
+  .vault-gate {
+    position: fixed; inset: 0; z-index: 40; display: flex;
+    align-items: center; justify-content: center; padding: 20px;
+    background: rgba(29, 36, 48, .55);
+  }
+  .vault-gate[hidden] { display: none !important; }
+  .vault-panel {
+    width: min(420px, 100%); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 14px;
+    padding: 18px 16px 14px; box-shadow: 0 18px 48px rgba(0, 0, 0, .35);
+  }
+  .vault-panel h2 { margin: 0 0 6px; font-size: 17px; font-weight: 650; }
+  .vault-lede { margin: 0 0 14px; font-size: 12px; line-height: 1.45; color: var(--ink-2); }
+  .vault-field { margin-bottom: 10px; }
+  .vault-field label { display: block; margin: 0 0 4px; font-size: 12px; color: var(--ink-2); }
+  .vault-field input[type="password"] {
+    width: 100%; height: 36px; border: 1px solid var(--line-strong); border-radius: 8px;
+    background: var(--surface-alt); color: var(--ink); padding: 0 10px; font-size: 14px;
+  }
+  .vault-field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .vault-remember { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
+  .vault-err { margin: 8px 0 0; font-size: 12px; color: var(--danger); min-height: 1.2em; }
+  .vault-actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 12px; }
+  .vault-seal { margin-right: auto; font-size: 12px; color: var(--ink-2); }
+
   .toast {
     position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(12px);
     background: rgba(29,36,48,.94); color: #fff; padding: 10px 18px; border-radius: 8px;
@@ -270,18 +296,22 @@
   </div>
 </div>
 
-<!-- 解锁弹窗 -->
-<div class="modal-mask" id="unlockModal">
-  <div class="modal" style="max-width:380px">
-    <div class="modal-head"><h3>解锁保存权限</h3></div>
-    <div class="modal-body">
-      <div class="field">
-        <label for="unlockPass">GitHub 保险库密码</label>
-        <input type="text" id="unlockPass" autocomplete="off" placeholder="与记忆页 / 导航页同款密码">
-      </div>
-      <p class="sync-msg" id="unlockMsg"></p>
+<!-- 保险库密码门（沿用钉子页交互） -->
+<div class="vault-gate" id="unlockGate" hidden role="dialog" aria-modal="true" aria-labelledby="unlockTitle">
+  <div class="vault-panel">
+    <h2 id="unlockTitle">输入密码</h2>
+    <p class="vault-lede" id="unlockLede"></p>
+    <div class="vault-field">
+      <label for="unlockPass">密码</label>
+      <input id="unlockPass" type="password" autocomplete="current-password" placeholder="解密密码">
     </div>
-    <div class="modal-foot">
+    <label class="vault-remember">
+      <input type="checkbox" id="unlockRemember" checked>
+      记住密码（下次自动解锁）
+    </label>
+    <p class="vault-err" id="unlockErr" aria-live="polite"></p>
+    <div class="vault-actions">
+      <a class="vault-seal" id="unlockSeal" href="https://betterma.github.io/pages/vault-seal.html" target="_blank" rel="noopener noreferrer">还没有密文？去封存</a>
       <button class="btn" id="unlockCancel" type="button">取消</button>
       <button class="btn primary" id="unlockConfirm" type="button">解锁</button>
     </div>
@@ -616,13 +646,14 @@
     };
   }
 
-  function saveToGitHub(manual) {
+  async function saveToGitHub(manual) {
     if (busy) return;
-    var token = getToken();
-    if (!token) {
-      openUnlock();
-      return;
+    if (!isUnlocked()) {
+      var ok = await ensureUnlocked();
+      if (!ok) { refreshBadge(); return; }
     }
+    var token = getToken();
+    if (!token) { refreshBadge(); return; }
     busy = true; refreshBadge();
     var body = {
       version: 1,
@@ -726,26 +757,73 @@
     $("deleteModal").classList.add("open");
   }
 
-  // —— 解锁 ——
-  function openUnlock() {
-    $("unlockPass").value = "";
-    $("unlockMsg").textContent = "";
-    $("unlockModal").classList.add("open");
-  }
-  async function confirmUnlock() {
+  // —— 解锁（Promise 化，对齐钉子页密码门） ——
+  function showUnlockGate() {
+    var gate = $("unlockGate"), err = $("unlockErr"), lede = $("unlockLede"), seal = $("unlockSeal");
     var v = vault();
-    var pass = $("unlockPass").value;
-    if (!v) { $("unlockMsg").textContent = "保险库未加载，请检查 github-token-vault.js"; return; }
-    if (!pass) { $("unlockMsg").textContent = "请输入密码"; return; }
-    try {
-      await v.unlock(String(pass), { remember: true });
-      $("unlockModal").classList.remove("open");
-      refreshBadge();
-      toast("已解锁，可保存到 GitHub");
-      if (dirty) autoSave();
-    } catch (e) {
-      $("unlockMsg").textContent = "密码错误或密文损坏：" + (e && e.message ? e.message : e);
+    if (!gate) return;
+    if (err) err.textContent = "";
+    if (lede) {
+      lede.textContent = v && v.hasBlob()
+        ? "输入密码即可解锁写权限。勾选记住后下次自动解锁；Token 已事先加密写在代码里。"
+        : "还没有加密好的 Token，请先完成封存。";
     }
+    if (seal) seal.style.visibility = v && v.hasBlob() ? "hidden" : "visible";
+    gate.hidden = false;
+    var pass = $("unlockPass");
+    if (pass) { pass.value = ""; pass.focus(); }
+  }
+
+  function hideUnlockGate() {
+    var gate = $("unlockGate");
+    if (gate) gate.hidden = true;
+  }
+
+  /** 已解锁 resolve(true)；未解锁则弹密码门，取消 resolve(false)。 */
+  function ensureUnlocked() {
+    return new Promise(function (resolve) {
+      var v = vault();
+      if (!v) { toast("GithubTokenVault 未加载", true); resolve(false); return; }
+      (async function () {
+        try {
+          if (v.isUnlocked()) { resolve(true); return; }
+          if (await v.tryAutoUnlock()) { resolve(true); return; }
+        } catch (_) { /* 落到密码门 */ }
+
+        showUnlockGate();
+        var submit = $("unlockConfirm"), cancel = $("unlockCancel"),
+          pass = $("unlockPass"), err = $("unlockErr"), remember = $("unlockRemember");
+
+        function cleanup() {
+          if (submit) submit.onclick = null;
+          if (cancel) cancel.onclick = null;
+          if (pass) pass.onkeydown = null;
+        }
+        function done(ok) { cleanup(); hideUnlockGate(); refreshBadge(); resolve(ok); }
+
+        async function onSubmit() {
+          if (err) err.textContent = "";
+          var pw = pass ? pass.value : "";
+          var rem = !!(remember && remember.checked);
+          try {
+            if (!v.hasBlob()) throw new Error("尚未封存：请先生成密文并写入代码");
+            if (!pw) throw new Error("请输入密码");
+            await v.unlock(String(pw), { remember: rem });
+            done(true);
+          } catch (e) {
+            if (err) err.textContent = (e && e.message) || "解锁失败";
+          }
+        }
+
+        if (submit) submit.onclick = function () { void onSubmit(); };
+        if (cancel) cancel.onclick = function () { done(false); };
+        if (pass) {
+          pass.onkeydown = function (event) {
+            if (event.key === "Enter") { event.preventDefault(); void onSubmit(); }
+          };
+        }
+      })();
+    });
   }
 
   // —— 事件绑定 ——
@@ -788,9 +866,9 @@
     mutate();
   });
 
-  $("btnUnlock").addEventListener("click", openUnlock);
-  $("unlockCancel").addEventListener("click", function () { $("unlockModal").classList.remove("open"); });
-  $("unlockConfirm").addEventListener("click", confirmUnlock);
+  $("btnUnlock").addEventListener("click", function () {
+    ensureUnlocked().then(function (ok) { if (ok && dirty) autoSave(); });
+  });
   $("btnSave").addEventListener("click", function () { saveToGitHub(true); });
   $("btnReload").addEventListener("click", function () { loadStatic(); toast("已从仓库重新加载"); });
 
