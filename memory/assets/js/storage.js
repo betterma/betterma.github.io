@@ -56,7 +56,7 @@ const storage = (function () {
     if (!token) {
       throw codedError(
         'AUTH_REQUIRED',
-        '尚未解锁写权限，无法保存。请用 Pages 同款密码解锁。'
+        '未取得写入令牌，请先通过页面密码门禁解锁后重试。'
       );
     }
 

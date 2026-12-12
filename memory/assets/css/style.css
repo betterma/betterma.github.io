@@ -34,8 +34,8 @@ h1.logo {
 .btn, button {
   border: none;
   border-radius: 8px;
-  padding: 10px 20px;
-  font-size: 16px;
+  padding: 9px 18px;
+  font-size: 15px;
   background: #3370ff;
   color: #fff;
   cursor: pointer;
@@ -43,6 +43,28 @@ h1.logo {
   outline: none;
   margin: 0 0 0 8px; /* 按钮之间有间距，首个按钮可用 .actions > :first-child {margin-left:0;} */
 }
+.btn-sm {
+  padding: 7px 14px;
+  font-size: 14px;
+  border-radius: 7px;
+}
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid #e5e9f0;
+  background: #fff;
+  color: #4a5566;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.icon-btn:hover { background: #f4f7fc; border-color: #d6deea; }
+.icon-btn-round { border-radius: 50%; }
 .btn-link {
   background: none;
   color: #3370ff;
@@ -208,16 +230,24 @@ h1.logo {
     font-size: 1.2em;
   }
   .btn, button {
-    font-size: 15px;
+    font-size: 14px;
     padding: 8px 10px;
   }
   .entries-card, .calendar-card {
     padding: 10px 4px;
   }
   .header-flex {
-    flex-direction: column;
-    align-items: stretch;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
     gap: 8px;
+  }
+  .actions {
+    gap: 8px;
+    margin-left: auto;
+  }
+  .actions > :first-child {
+    margin-left: 0;
   }
   .btn-link {
     margin-left: 0;

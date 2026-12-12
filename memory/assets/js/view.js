@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded', async function() {
   document.getElementById('viewTitle').textContent = utils.formatDate(date, 'YYYY年MM月DD日');
   try {
     const entry = await storage.getEntry(date);
-    const content = entry.content || '';
+    const content = typeof entry === 'string' ? entry : (entry.content || '');
     document.getElementById('viewContent').innerHTML = content;
   } catch (e) {
     document.getElementById('viewContent').innerHTML = '加载失败';

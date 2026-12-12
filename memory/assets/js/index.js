@@ -21,183 +21,27 @@ document.addEventListener('DOMContentLoaded', async function () {
   const userDropdown = $('userDropdown');
   const userMenu = $('userMenu');
 
-  // 与 pages 同库：有记住密码则自动解锁写权限
+  // 已通过页面密码门解锁保险库；若本地存有记住密码则尝试自动解锁
   if (typeof auth.tryUnlock === 'function') {
     await auth.tryUnlock();
   }
 
-  // ---------- 状态提示条 ----------
-  function showBanner(text, isError) {
-    const banner = $('authBanner');
-    const label = $('authBannerText');
-    if (!banner || !label) return;
-    label.textContent = text;
-    banner.classList.toggle('is-error', !!isError);
-    banner.hidden = false;
-  }
-
-  function hideBanner() {
-    const banner = $('authBanner');
-    if (banner) banner.hidden = true;
-  }
-
-  function refreshAuthBanner() {
-    if (typeof auth.hasToken === 'function' && !auth.hasToken()) {
-      showBanner('只读模式：历史记忆可浏览；写入需用 Pages 同款密码解锁。', false);
-    } else {
-      hideBanner();
-    }
-  }
-
-  // 已解锁时静默探活一次：已失效就提前提示
-  async function verifyTokenSilently() {
-    if (typeof auth.hasToken !== 'function' || !auth.hasToken()) return;
-    try {
-      const response = await fetch('https://api.github.com/user', {
-        headers: {
-          Authorization: `Bearer ${auth.getToken()}`,
-          Accept: 'application/vnd.github+json'
-        }
-      });
-      if (response.status === 401) {
-        showBanner('GitHub 令牌已失效（401），请重新用密码解锁或更新密文。', true);
-      }
-    } catch (e) {
-      // 网络不通不打扰用户，浏览仍走静态文件
-    }
-  }
-
-  // ---------- 令牌设置弹层 ----------
-  function setTokenHint(text, ok) {
-    const hint = $('tokenHint');
-    if (!hint) return;
-    hint.textContent = text || '';
-    hint.classList.toggle('is-ok', !!ok);
-  }
-
-  function openTokenModal() {
-    const modal = $('tokenModal');
-    if (!modal) return;
-    if (userMenu) userMenu.classList.remove('show');
-    const status = $('tokenStatus');
-    if (status) {
-      status.textContent =
-        typeof auth.tokenMask === 'function'
-          ? auth.tokenMask()
-          : (auth.hasToken() ? '已设置' : '未设置');
-    }
-    const input = $('tokenInput');
-    if (input) input.value = '';
-    setTokenHint('');
-    modal.hidden = false;
-    if (input) input.focus();
-  }
-
-  function closeTokenModal() {
-    const modal = $('tokenModal');
-    if (modal) modal.hidden = true;
-  }
-
-  on('authBannerAction', 'click', openTokenModal);
-  on('authBannerClose', 'click', hideBanner);
-  on('tokenSettings', 'click', openTokenModal);
-  on('tokenCancel', 'click', closeTokenModal);
-
-  const tokenModal = $('tokenModal');
-  if (tokenModal) {
-    tokenModal.addEventListener('click', (event) => {
-      if (event.target === tokenModal) closeTokenModal();
-    });
-  }
-
-  on('tokenInput', 'keydown', (event) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      const saveBtn = $('tokenSave');
-      if (saveBtn) saveBtn.click();
-    }
-  });
-
-  on('tokenClear', 'click', function () {
-    auth.clearToken();
-    const status = $('tokenStatus');
-    if (status) status.textContent = '未解锁';
-    setTokenHint('已锁定并清除记住的密码，页面回到只读模式。', true);
-    refreshAuthBanner();
-  });
-
-  on('tokenSave', 'click', async function () {
-    const input = $('tokenInput');
-    const saveBtn = $('tokenSave');
-    const rememberEl = $('tokenRemember');
-    const value = input ? input.value.trim() : '';
-    if (!value) {
-      setTokenHint('请输入密码。');
-      return;
-    }
-    if (saveBtn) saveBtn.disabled = true;
-    setTokenHint('正在解锁…', true);
-    try {
-      if (typeof auth.unlockWithPassword !== 'function') {
-        throw new Error('解锁接口未就绪');
-      }
-      await auth.unlockWithPassword(value, {
-        remember: !!(rememberEl && rememberEl.checked),
-      });
-      const token = auth.getToken();
-      if (!token) throw new Error('解锁失败');
-      const response = await fetch('https://api.github.com/user', {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: 'application/vnd.github+json'
-        }
-      });
-      if (response.status === 401) {
-        throw new Error('令牌已失效（401），请更新 github-token-vault.js 密文。');
-      }
-      if (!response.ok) {
-        throw new Error(`GitHub 返回 ${response.status}，请稍后重试。`);
-      }
-      setTokenHint('已解锁。', true);
-      const status = $('tokenStatus');
-      if (status && typeof auth.tokenMask === 'function') {
-        status.textContent = auth.tokenMask();
-      }
-      refreshAuthBanner();
-      await loadEntries();
-      setTimeout(closeTokenModal, 600);
-    } catch (error) {
-      setTokenHint(error.message || String(error));
-    } finally {
-      if (saveBtn) saveBtn.disabled = false;
-    }
-  });
-
-  // ---------- 常规事件（全部做空值保护，避免某个 DOM 缺失导致整页中断） ----------
-  on('prevMonth', 'click', () => {
-    currentDate = currentDate.subtract(1, 'month');
-    renderCalendar(currentDate);
-  });
-
-  on('nextMonth', 'click', () => {
-    currentDate = currentDate.add(1, 'month');
-    renderCalendar(currentDate);
-  });
-
-  on('newEntry', 'click', () => {
-    window.location.href = `editor.html?date=${dayjs().format('YYYY-MM-DD')}`;
-  });
-
+  // ---------- 菜单 ----------
   if (userDropdown) {
     userDropdown.addEventListener('click', () => {
       if (!userMenu) return;
-      userMenu.classList.toggle('show');
-      userDropdown.setAttribute(
-        'aria-expanded',
-        userMenu.classList.contains('show') ? 'true' : 'false'
-      );
+      const open = userMenu.classList.toggle('show');
+      userDropdown.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
   }
+
+  document.addEventListener('click', (event) => {
+    if (!userDropdown || !userMenu) return;
+    if (!userDropdown.contains(event.target) && !userMenu.contains(event.target)) {
+      userMenu.classList.remove('show');
+      userDropdown.setAttribute('aria-expanded', 'false');
+    }
+  });
 
   on('logout', 'click', () => {
     if (confirm('确定要退出登录吗？')) {
@@ -210,11 +54,18 @@ document.addEventListener('DOMContentLoaded', async function () {
     void loadEntries();
   });
 
-  document.addEventListener('click', (event) => {
-    if (!userDropdown || !userMenu) return;
-    if (!userDropdown.contains(event.target) && !userMenu.contains(event.target)) {
-      userMenu.classList.remove('show');
-    }
+  on('prevMonth', 'click', () => {
+    currentDate = currentDate.subtract(1, 'month');
+    renderCalendar(currentDate);
+  });
+
+  on('nextMonth', 'click', () => {
+    currentDate = currentDate.add(1, 'month');
+    renderCalendar(currentDate);
+  });
+
+  on('newEntry', 'click', () => {
+    window.location.href = `editor.html?date=${dayjs().format('YYYY-MM-DD')}`;
   });
 
   // ---------- 渲染日历 ----------
@@ -324,12 +175,7 @@ document.addEventListener('DOMContentLoaded', async function () {
               alert('删除成功！');
               await loadEntries();
             } catch (error) {
-              if (error && (error.code === 'AUTH_REQUIRED' || error.code === 'TOKEN_INVALID')) {
-                showBanner(error.message, true);
-                openTokenModal();
-              } else {
-                alert('删除失败：' + (error.message || error));
-              }
+              alert('删除失败：' + (error.message || error));
             } finally {
               safeHideLoading();
             }
@@ -363,8 +209,6 @@ document.addEventListener('DOMContentLoaded', async function () {
   }
 
   // ---------- 启动 ----------
-  refreshAuthBanner();
   renderCalendar(currentDate);
   await loadEntries();
-  void verifyTokenSilently();
 });

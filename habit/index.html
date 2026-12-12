@@ -915,7 +915,7 @@
   (async function init() {
     document.body.classList.add("locked");
     var ok = await ensureUnlocked();
-    if (ok) loadStatic();
+    if (ok) { document.body.classList.remove("locked"); loadStatic(); }
   })();
 })();
 </script>

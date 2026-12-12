@@ -976,6 +976,7 @@
         document.body.classList.add("locked");
         var ok = await ensureUnlocked();
         if (!ok) return;
+        document.body.classList.remove("locked");
         var loaded = window.NavAdmin ? await window.NavAdmin.loadStatic() : null;
         config = normalize(loaded || FALLBACK);
         if (!loaded) toast("配置读取失败，已使用默认数据", true);
