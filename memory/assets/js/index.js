@@ -21,12 +21,6 @@ document.addEventListener('DOMContentLoaded', async function () {
   const userDropdown = $('userDropdown');
   const userMenu = $('userMenu');
 
-  // 检查认证状态（页面访问由密码门控制）
-  if (!auth.isAuthenticated()) {
-    window.location.href = 'login.html';
-    return;
-  }
-
   // 与 pages 同库：有记住密码则自动解锁写权限
   if (typeof auth.tryUnlock === 'function') {
     await auth.tryUnlock();
@@ -208,7 +202,7 @@ document.addEventListener('DOMContentLoaded', async function () {
   on('logout', 'click', () => {
     if (confirm('确定要退出登录吗？')) {
       auth.logout();
-      window.location.href = 'login.html';
+      window.location.reload();
     }
   });
 

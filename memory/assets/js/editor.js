@@ -1,11 +1,5 @@
 // editor.js - 编辑页面逻辑
 document.addEventListener('DOMContentLoaded', async function() {
-    // 检查认证状态
-    if (!auth.isAuthenticated()) {
-      window.location.href = 'login.html';
-      return;
-    }
-    
     // 获取日期参数
     const urlParams = new URLSearchParams(window.location.search);
     const entryDate = urlParams.get('date') || dayjs().format('YYYY-MM-DD');

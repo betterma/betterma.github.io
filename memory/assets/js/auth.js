@@ -20,8 +20,10 @@ const auth = (function () {
   }
 
   return {
-    // 页面访问由 login.html 密码门负责。
+    // 页面访问由 gate.js 内联密码门统一负责；已解锁保险库即视为已认证。
     isAuthenticated: function () {
+      const v = vault();
+      if (v && v.isUnlocked()) return true;
       try {
         return sessionStorage.getItem("isAuthed") === "1";
       } catch (_) {
