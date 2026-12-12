@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-12T17:37:12.552Z",
+  "updatedAt": "2026-12-12T17:37:30.653Z",
   "items": [
     {
       "id": "habit-mxkp3y74-tnnkl",
@@ -24,6 +24,14 @@
       "icon": "🗒️",
       "color": "#3b6fe0",
       "createdAt": 1797097031630,
+      "checkins": {}
+    },
+    {
+      "id": "habit-mxkp6m4k-4bltg",
+      "name": "葫芦拍照",
+      "icon": "✅",
+      "color": "#7c3aed",
+      "createdAt": 1797097049732,
       "checkins": {}
     }
   ]
