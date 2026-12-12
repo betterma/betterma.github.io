@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-12T17:35:26.332Z",
+  "updatedAt": "2026-12-12T17:35:49.783Z",
   "items": [
     {
       "id": "habit-mxkp3y74-tnnkl",
@@ -8,6 +8,14 @@
       "icon": "🧘",
       "color": "#3b6fe0",
       "createdAt": 1797096925408,
+      "checkins": {}
+    },
+    {
+      "id": "habit-mxkp4gai-6p814",
+      "name": "举",
+      "icon": "🏋️",
+      "color": "#e0533b",
+      "createdAt": 1797096948858,
       "checkins": {}
     }
   ]
