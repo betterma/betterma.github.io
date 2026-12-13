@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-13T15:28:11.323Z",
+  "updatedAt": "2026-12-13T15:28:22.753Z",
   "items": [
     {
       "id": "habit-mxkp3y74-tnnkl",
@@ -8,7 +8,9 @@
       "icon": "🧘",
       "color": "#3b6fe0",
       "createdAt": 1797096925408,
-      "checkins": {}
+      "checkins": {
+        "2026-12-13": 1
+      }
     },
     {
       "id": "habit-mxkp4gai-6p814",
@@ -32,7 +34,9 @@
       "icon": "✅",
       "color": "#7c3aed",
       "createdAt": 1797097049732,
-      "checkins": {}
+      "checkins": {
+        "2026-12-13": 1
+      }
     }
   ]
 }
