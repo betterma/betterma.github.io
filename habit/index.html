@@ -578,7 +578,7 @@
       return '<span class="heat-row-label">' + (rowLabel[r] || "") + "</span>";
     }).join("") + "</div>";
 
-    var colsHtml = cols.map(function (col) {
+    var colsHtml = cols.slice().reverse().map(function (col) {
       var cells = col.map(function (c) {
         var level = c.count >= 3 ? 3 : c.count === 2 ? 2 : c.count === 1 ? 1 : 0;
         var cls = "cell" + (c.future ? " future" : "") + (c.today ? " today" : "");
