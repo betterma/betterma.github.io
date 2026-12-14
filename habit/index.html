@@ -97,8 +97,35 @@
   .stat b { display: block; font-size: 22px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .stat span { font-size: 11px; color: var(--muted); }
 
-  .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; }
-  .toolbar-hint { font-size: 12px; color: var(--muted); }
+  /* —— 顶部打卡操作区 —— */
+  .checkin-zone { margin-bottom: 28px; }
+  .zone-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .zone-head h2 { font-size: 17px; font-weight: 700; }
+  .zone-hint { font-size: 12px; color: var(--muted); }
+  .quick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+  .quick-entry {
+    display: flex; align-items: center; gap: 12px; background: var(--surface);
+    border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px;
+  }
+  .qe-icon {
+    width: 42px; height: 42px; border-radius: 12px; flex: 0 0 auto;
+    display: grid; place-items: center; font-size: 21px;
+  }
+  .qe-main { flex: 1 1 auto; min-width: 0; }
+  .qe-name { font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+  .qe-status { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .qe-mode-tag {
+    font: 600 10px/1 var(--sans); padding: 3px 8px; border-radius: 12px;
+    background: #eef0f4; color: var(--ink-2); white-space: nowrap;
+  }
+  .qe-mode-tag.presence { background: #e8f7f0; color: var(--success); }
+  .qe-btn { flex: 0 0 auto; }
+  .qe-btn.check-today.done { background: #e8f7f0; border-color: #b7e6cf; color: var(--success); }
+
+  /* —— 统计区 —— */
+  .section-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .section-head h2 { font-size: 17px; font-weight: 700; }
+  .section-head .spacer { margin-left: auto; }
 
   /* —— 类目卡片 —— */
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; max-width: 880px; }
@@ -128,12 +155,13 @@
   .mini-stats { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
   .mini-stats .ms { font-size: 12px; color: var(--ink-2); }
   .mini-stats .ms b { font-variant-numeric: tabular-nums; color: var(--ink); }
+  .mini-stats .ms.absent b { color: var(--danger); }
   .streak-badge {
     display: inline-flex; align-items: center; gap: 4px; font: 600 11px/1 var(--sans);
     color: #c2622a; background: #fff1e8; padding: 4px 9px; border-radius: 20px;
   }
 
-  /* —— 热力图 —— */
+  /* —— 热力图（只读） —— */
   .heat-scroll { overflow-x: auto; padding: 2px 0 4px; }
   .heatmap { display: grid; grid-template-columns: 16px auto; gap: 4px 6px; min-width: max-content; }
   .heat-rows { display: grid; grid-template-rows: repeat(7, 12px); row-gap: 3px; align-items: center; }
@@ -142,18 +170,13 @@
   .heat-col { display: grid; grid-template-rows: repeat(7, 12px); row-gap: 3px; }
   .cell {
     width: 12px; height: 12px; border-radius: 3px; background: #ebedf0;
-    border: none; padding: 0; cursor: pointer; transition: transform .1s;
+    display: block;
   }
-  .cell:hover { transform: scale(1.25); }
-  .cell.future { cursor: default; background: #f3f4f6; }
+  .cell.future, .cell.prior { cursor: default; background: #f3f4f6; }
+  .cell.absent { background: #f6d9d9; }
   .cell.today { outline: 1.5px solid var(--ink-2); outline-offset: 1px; }
   .legend { display: flex; align-items: center; gap: 4px; margin-top: 10px; font-size: 11px; color: var(--muted); }
-  .legend .cell { width: 10px; height: 10px; cursor: default; }
-  .legend .cell:hover { transform: none; }
-
-  .card-foot { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
-  .check-today { margin-left: auto; }
-  .check-today.done { background: #e8f7f0; border-color: #b7e6cf; color: var(--success); }
+  .legend .cell { width: 10px; height: 10px; }
 
   /* —— 空状态 —— */
   .empty {
@@ -186,6 +209,16 @@
     background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px;
   }
   .field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  .mode-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mode-option {
+    border: 1px solid var(--line); background: var(--surface-alt); border-radius: 10px;
+    padding: 11px 12px; cursor: pointer; text-align: left; font: inherit; color: inherit;
+  }
+  .mode-option:hover { border-color: var(--accent); }
+  .mode-option.sel { border-color: var(--accent); background: var(--accent-soft); }
+  .mode-option .mo-title { font-weight: 600; font-size: 13px; }
+  .mode-option .mo-desc { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
 
   .icon-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; }
   .icon-option {
@@ -243,7 +276,7 @@
 
   @media (max-width: 640px) {
     .shell { padding: 20px 14px 56px; }
-    .grid { grid-template-columns: 1fr; }
+    .grid, .quick-grid { grid-template-columns: 1fr; }
     .overview h1 { font-size: 22px; }
   }
 </style>
@@ -275,12 +308,24 @@
     <div class="stats" id="overviewStats"></div>
   </div>
 
-  <div class="toolbar">
-    <button class="btn primary" id="btnNew" type="button">＋ 新建打卡类目</button>
-    <span class="toolbar-hint">点击格子可补记 / 取消当天打卡；今天的格子已加描边。</span>
-  </div>
+  <!-- 顶部：无需滚动即可打卡 -->
+  <section class="checkin-zone">
+    <div class="zone-head">
+      <h2>今日打卡</h2>
+      <span class="zone-hint">点一下即可打卡 / 撤销；全勤模式默认每天在勤，点一下记缺勤。</span>
+    </div>
+    <div class="quick-grid" id="quickGrid"></div>
+  </section>
 
-  <div id="cardGrid"></div>
+  <!-- 下方：统计（热力图只读） -->
+  <section class="stats-section">
+    <div class="section-head">
+      <h2>统计</h2>
+      <span class="spacer"></span>
+      <button class="btn primary" id="btnNew" type="button">＋ 新建打卡类目</button>
+    </div>
+    <div id="cardGrid"></div>
+  </section>
 </div>
 
 <!-- 类目编辑弹窗 -->
@@ -291,6 +336,19 @@
       <div class="field">
         <label for="itemName">名称</label>
         <input type="text" id="itemName" maxlength="20" placeholder="例如：早起、跑步、背单词">
+      </div>
+      <div class="field">
+        <label>打卡模式</label>
+        <div class="mode-row" id="modeRow">
+          <button type="button" class="mode-option" data-mode="check">
+            <div class="mo-title">正向打卡</div>
+            <div class="mo-desc">点一下记一次，当天未点算未打卡。</div>
+          </button>
+          <button type="button" class="mode-option" data-mode="presence">
+            <div class="mo-title">全勤打卡</div>
+            <div class="mo-desc">从创建起每天默认在勤，点一下记为缺勤。</div>
+          </button>
+        </div>
       </div>
       <div class="field">
         <label>选择图标</label>
@@ -377,10 +435,12 @@
   var deletingId = null;
   var pickedIcon = ICONS[0];
   var pickedColor = COLORS[0];
+  var pickedMode = "check";
 
   // —— DOM ——
   function $(id) { return document.getElementById(id); }
   var grid = $("cardGrid");
+  var quickGrid = $("quickGrid");
   var badge = $("syncBadge");
 
   // —— 工具 ——
@@ -438,24 +498,29 @@
   function isUnlocked() { return !!getToken(); }
 
   // —— 数据规整 ——
+  function normalizeMap(raw) {
+    var out = {};
+    if (raw && typeof raw === "object") {
+      Object.keys(raw).forEach(function (k) {
+        var v = Number(raw[k]);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(k) && v > 0) out[k] = v;
+      });
+    }
+    return out;
+  }
   function normalizeItems(raw) {
     if (!Array.isArray(raw)) return [];
     return raw.map(function (it, i) {
       if (!it || typeof it !== "object") return null;
-      var checkins = {};
-      if (it.checkins && typeof it.checkins === "object") {
-        Object.keys(it.checkins).forEach(function (k) {
-          var v = Number(it.checkins[k]);
-          if (/^\d{4}-\d{2}-\d{2}$/.test(k) && v > 0) checkins[k] = v;
-        });
-      }
       return {
         id: String(it.id || uid()),
         name: String(it.name || "未命名").trim().slice(0, 20),
         icon: String(it.icon || ICONS[0]),
         color: COLORS.indexOf(it.color) >= 0 ? it.color : COLORS[0],
+        mode: it.mode === "presence" ? "presence" : "check",
         createdAt: Number(it.createdAt) || Date.now() - i,
-        checkins: checkins
+        checkins: normalizeMap(it.checkins),
+        absent: normalizeMap(it.absent)
       };
     }).filter(Boolean);
   }
@@ -511,44 +576,78 @@
     }
   }
 
-  // —— 统计 ——
-  function totalDays(item) {
+  // —— 模式相关判定 ——
+  function createdKey(item) { return dateKey(new Date(item.createdAt)); }
+  function inRange(item, key) { return key >= createdKey(item) && key <= todayKey(); }
+  // 某天是否“完成 / 在勤”
+  function isDone(item, key) {
+    if (item.mode === "presence") {
+      return inRange(item, key) && !(item.absent && item.absent[key] > 0);
+    }
+    return (item.checkins[key] || 0) > 0;
+  }
+  function applicableKeys(item) {
+    var out = [];
+    var k = createdKey(item);
+    var end = todayKey();
+    while (k <= end) { out.push(k); k = addDaysKey(k, 1); }
+    return out;
+  }
+  function presentDays(item) {
+    if (item.mode === "presence") {
+      return applicableKeys(item).filter(function (k) { return !item.absent[k]; }).length;
+    }
     return Object.keys(item.checkins).filter(function (k) { return item.checkins[k] > 0; }).length;
   }
-  function currentStreak(checkins) {
-    var keys = checkins || {};
-    var cursor = keys[todayKey()] ? todayKey() : addDaysKey(todayKey(), -1);
+  function absentCount(item) {
+    if (item.mode !== "presence") return 0;
+    return Object.keys(item.absent || {}).filter(function (k) {
+      return item.absent[k] > 0 && inRange(item, k);
+    }).length;
+  }
+  function currentStreak(item) {
+    var cursor = isDone(item, todayKey()) ? todayKey() : addDaysKey(todayKey(), -1);
     var streak = 0;
-    while (keys[cursor] && keys[cursor] > 0) { streak++; cursor = addDaysKey(cursor, -1); }
+    while (isDone(item, cursor)) { streak++; cursor = addDaysKey(cursor, -1); }
     return streak;
   }
-  function bestStreak(checkins) {
-    var days = Object.keys(checkins || {}).filter(function (k) { return checkins[k] > 0; }).sort();
-    if (!days.length) return 0;
+  function bestStreak(item) {
+    var keys;
+    if (item.mode === "presence") keys = applicableKeys(item);
+    else keys = Object.keys(item.checkins).filter(function (k) { return item.checkins[k] > 0; });
+    keys = keys.filter(function (k) { return isDone(item, k); }).sort();
+    if (!keys.length) return 0;
     var best = 1, run = 1;
-    for (var i = 1; i < days.length; i++) {
-      var diff = Math.round((parseKey(days[i]) - parseKey(days[i - 1])) / 86400000);
+    for (var i = 1; i < keys.length; i++) {
+      var diff = Math.round((parseKey(keys[i]) - parseKey(keys[i - 1])) / 86400000);
       run = diff === 1 ? run + 1 : 1;
       if (run > best) best = run;
     }
     return best;
   }
-  function last7Count(checkins) {
+  function last7Count(item) {
     var n = 0;
-    for (var i = 0; i < 7; i++) { if (checkins[addDaysKey(todayKey(), -i)] > 0) n++; }
+    for (var i = 0; i < 7; i++) { if (isDone(item, addDaysKey(todayKey(), -i))) n++; }
     return n;
+  }
+  function lastActiveKey(item) {
+    if (item.mode === "presence") {
+      var absentKeys = Object.keys(item.absent || {}).sort().pop();
+      return todayKey() >= createdKey(item) ? todayKey() : absentKeys;
+    }
+    return Object.keys(item.checkins).sort().pop();
   }
 
   // —— 渲染：概览 ——
   function renderOverview() {
     var items = state.items;
-    var totalCheckins = items.reduce(function (s, it) { return s + totalDays(it); }, 0);
+    var totalDays = items.reduce(function (s, it) { return s + presentDays(it); }, 0);
     var today = todayKey();
-    var doneToday = items.filter(function (it) { return it.checkins[today] > 0; }).length;
-    var bestAll = items.reduce(function (m, it) { return Math.max(m, bestStreak(it.checkins)); }, 0);
+    var doneToday = items.filter(function (it) { return isDone(it, today); }).length;
+    var bestAll = items.reduce(function (m, it) { return Math.max(m, bestStreak(it)); }, 0);
     $("overviewStats").innerHTML =
       stat(items.length, "进行中类目") +
-      stat(totalCheckins, "累计打卡") +
+      stat(totalDays, "累计天数") +
       stat(doneToday + "/" + items.length, "今日完成") +
       stat(bestAll, "最长连续 · 天");
     function stat(v, label) {
@@ -556,11 +655,45 @@
     }
   }
 
-  // —— 渲染：热力图 ——
+  // —— 渲染：顶部打卡入口 ——
+  function renderQuick() {
+    if (!quickGrid) return;
+    if (!state.items.length) { quickGrid.innerHTML = ""; return; }
+    quickGrid.innerHTML = state.items.map(function (item) {
+      var done = isDone(item, todayKey());
+      var streak = currentStreak(item);
+      var isPresence = item.mode === "presence";
+      var status = isPresence
+        ? (done ? "今日在勤 · 连续 " + streak + " 天" : "今日缺勤")
+        : (done ? "今日已打卡 · 连续 " + streak + " 天" : "今日未打卡");
+      var btnCls, btnLabel;
+      if (isPresence) {
+        btnCls = done ? "" : "danger-ghost";
+        btnLabel = done ? "记缺勤" : "恢复在勤";
+      } else {
+        btnCls = done ? "check-today done" : "primary";
+        btnLabel = done ? "撤销打卡" : "今天打卡";
+      }
+      return (
+        '<div class="quick-entry" data-id="' + item.id + '">' +
+          '<div class="qe-icon" style="background:' + mixWhite(item.color, 0.86) + '">' + item.icon + "</div>" +
+          '<div class="qe-main">' +
+            '<div class="qe-name">' + escapeHtml(item.name) +
+              ' <span class="qe-mode-tag' + (isPresence ? " presence" : "") + '">' + (isPresence ? "全勤" : "打卡") + "</span></div>" +
+            '<div class="qe-status">' + status + "</div>" +
+          "</div>" +
+          '<button class="btn qe-btn ' + btnCls + '" data-action="toggle-today" type="button">' + btnLabel + "</button>" +
+        "</div>"
+      );
+    }).join("");
+  }
+
+  // —— 渲染：热力图（只读） ——
   function heatmapHtml(item) {
     var today = new Date(); today.setHours(0, 0, 0, 0);
     var dow = (today.getDay() + 6) % 7; // 周一=0
     var monday = addDays(today, -dow);
+    var created = createdKey(item);
     var cols = [];
     for (var w = 52; w >= 0; w--) {
       var col = [];
@@ -568,8 +701,11 @@
         var date = addDays(monday, -w * 7 + d);
         var key = dateKey(date);
         var future = date > today;
+        var prior = item.mode === "presence" && key < created;
+        var absent = item.mode === "presence" && !!(item.absent && item.absent[key] > 0) && inRange(item, key);
+        var done = isDone(item, key);
         var count = Number(item.checkins[key]) || 0;
-        col.push({ key: key, future: future, count: count, today: key === todayKey() });
+        col.push({ key: key, future: future, prior: prior, absent: absent, done: done, today: key === todayKey(), count: count });
       }
       cols.push(col);
     }
@@ -580,65 +716,86 @@
 
     var colsHtml = cols.slice().reverse().map(function (col) {
       var cells = col.map(function (c) {
-        var level = c.count >= 3 ? 3 : c.count === 2 ? 2 : c.count === 1 ? 1 : 0;
-        var cls = "cell" + (c.future ? " future" : "") + (c.today ? " today" : "");
-        var style = c.future ? "" : ' style="background:' + levelColor(item.color, level) + '"';
-        var title = c.future ? "" : ' title="' + c.key + " · 打卡 " + c.count + " 次" + '"';
-        var attr = c.future ? "data-future=1" : 'data-key="' + c.key + '"';
-        return '<button type="button" class="' + cls + '"' + style + title + " " + attr + "></button>";
+        var cls = "cell";
+        var style = "";
+        var title = "";
+        if (c.future || c.prior) {
+          cls += c.future ? " future" : " prior";
+        } else if (c.absent) {
+          cls += " absent";
+          title = c.key + " · 缺勤";
+        } else if (c.done) {
+          var level = item.mode === "presence" ? 1 : (c.count >= 3 ? 3 : c.count === 2 ? 2 : 1);
+          style = ' style="background:' + levelColor(item.color, level) + '"';
+          title = item.mode === "presence" ? c.key + " · 在勤" : c.key + " · 打卡 " + c.count + " 次";
+        }
+        if (c.today && !c.future && !c.prior) cls += " today";
+        return '<div class="' + cls + '"' + style + (title ? ' title="' + title + '"' : "") + "></div>";
       }).join("");
       return '<div class="heat-col">' + cells + "</div>";
     }).join("");
 
+    var legendHtml;
+    if (item.mode === "presence") {
+      legendHtml = '<div class="legend"><span>缺勤</span>' +
+        '<span class="cell absent"></span>' +
+        '<span class="cell" style="background:' + levelColor(item.color, 1) + '"></span>' +
+        "<span>在勤</span></div>";
+    } else {
+      legendHtml = '<div class="legend"><span>少</span>' +
+        [0, 1, 2, 3].map(function (lv) {
+          return '<span class="cell" style="background:' + levelColor(item.color, lv) + '"></span>';
+        }).join("") + "<span>多</span></div>";
+    }
     return '<div class="heat-scroll"><div class="heatmap">' + labels +
-      '<div class="heat-cols">' + colsHtml + "</div></div></div>" +
-      '<div class="legend"><span>少</span>' +
-      [0, 1, 2, 3].map(function (lv) {
-        return '<span class="cell" style="background:' + levelColor(item.color, lv) + '"></span>';
-      }).join("") + "<span>多</span></div>";
+      '<div class="heat-cols">' + colsHtml + "</div></div></div>" + legendHtml;
   }
 
-  // —— 渲染：卡片 ——
-  function render() {
-    renderOverview();
+  // —— 渲染：统计卡片 ——
+  function renderCards() {
     if (!state.items.length) {
-      grid.innerHTML = '<div class="empty"><div class="big">🌱</div><p>还没有打卡类目。<br>点击上方「新建打卡类目」，选一个图标开始记录吧。</p></div>';
+      grid.innerHTML = '<div class="empty"><div class="big">🌱</div><p>还没有打卡类目。<br>点击右上角「新建打卡类目」，选一个图标开始记录吧。</p></div>';
       return;
     }
     grid.innerHTML = state.items.map(function (item) {
-      var streak = currentStreak(item.checkins);
-      var best = bestStreak(item.checkins);
-      var lastKey = Object.keys(item.checkins).sort().pop();
-      var todayDone = item.checkins[todayKey()] > 0;
+      var streak = currentStreak(item);
+      var best = bestStreak(item);
+      var lastKey = lastActiveKey(item);
+      var isPresence = item.mode === "presence";
+      var totalLabel = isPresence ? "在勤" : "累计";
+      var total = presentDays(item);
+      var statsBits =
+        '<span class="ms">' + totalLabel + ' <b>' + total + "</b> 天</span>" +
+        '<span class="ms">连续 <b>' + streak + "</b> 天</span>" +
+        '<span class="ms">最长 <b>' + best + "</b> 天</span>" +
+        '<span class="ms">近 7 天 <b>' + last7Count(item) + "</b>/7</span>";
+      if (isPresence) {
+        statsBits += '<span class="ms absent">缺勤 <b>' + absentCount(item) + "</b> 天</span>";
+      }
       return (
         '<div class="card" data-id="' + item.id + '">' +
           '<div class="card-head">' +
             '<div class="icon-badge" style="background:' + mixWhite(item.color, 0.86) + '">' + item.icon + "</div>" +
             '<div class="card-title">' +
               '<div class="name">' + escapeHtml(item.name) + "</div>" +
-              '<div class="meta">' + (lastKey ? "最近 " + fmtKey(lastKey) : "还未打卡") + "</div>" +
+              '<div class="meta">' + (lastKey ? "最近 " + fmtKey(lastKey) : "还未记录") + "</div>" +
             "</div>" +
             '<div class="head-actions">' +
               '<button class="icon-btn" data-action="edit" title="编辑" type="button">✏️</button>' +
               '<button class="icon-btn danger" data-action="delete" title="删除" type="button">🗑️</button>' +
             "</div>" +
           "</div>" +
-          '<div class="mini-stats">' +
-            '<span class="ms">累计 <b>' + totalDays(item) + "</b> 天</span>" +
-            '<span class="ms">连续 <b>' + streak + "</b> 天</span>" +
-            '<span class="ms">最长 <b>' + best + "</b> 天</span>" +
-            '<span class="ms">近 7 天 <b>' + last7Count(item.checkins) + "</b>/7</span>" +
-          "</div>" +
+          '<div class="mini-stats">' + statsBits + "</div>" +
           heatmapHtml(item) +
-          '<div class="card-foot">' +
-            (streak > 0 ? '<span class="streak-badge">🔥 ' + streak + " 天连续</span>" : "") +
-            '<button class="btn check-today ' + (todayDone ? "done" : "") + '" data-action="toggle-today" type="button">' +
-              (todayDone ? "✓ 今日已打卡" : "今天打卡") +
-            "</button>" +
-          "</div>" +
         "</div>"
       );
     }).join("");
+  }
+
+  function render() {
+    renderOverview();
+    renderQuick();
+    renderCards();
   }
 
   function escapeHtml(s) {
@@ -744,11 +901,15 @@
   // —— 交互：打卡 / 改类目 ——
   function findItem(id) { return state.items.find(function (it) { return it.id === id; }); }
 
-  function toggleCheckin(item, key) {
-    if (!key) return;
-    var cur = Number(item.checkins[key]) || 0;
-    if (cur > 0) { delete item.checkins[key]; }
-    else { item.checkins[key] = 1; }
+  function toggleToday(item) {
+    var k = todayKey();
+    if (item.mode === "presence") {
+      if (item.absent[k]) delete item.absent[k];
+      else item.absent[k] = 1;
+    } else {
+      if (item.checkins[k]) delete item.checkins[k];
+      else item.checkins[k] = 1;
+    }
     mutate();
   }
 
@@ -756,10 +917,12 @@
     editingId = item ? item.id : null;
     pickedIcon = item ? item.icon : ICONS[0];
     pickedColor = item ? item.color : COLORS[0];
+    pickedMode = item ? item.mode : "check";
     $("itemModalTitle").textContent = item ? "编辑打卡类目" : "新建打卡类目";
     $("itemName").value = item ? item.name : "";
     renderIconGrid();
     renderColorRow();
+    renderModeRow();
     $("itemModal").classList.add("open");
     setTimeout(function () { $("itemName").focus(); }, 60);
   }
@@ -774,17 +937,24 @@
       return '<button type="button" class="color-option' + (c === pickedColor ? " sel" : "") + '" data-color="' + c + '" style="background:' + c + '"></button>';
     }).join("");
   }
+  function renderModeRow() {
+    $("modeRow").querySelectorAll("[data-mode]").forEach(function (b) {
+      b.classList.toggle("sel", b.dataset.mode === pickedMode);
+    });
+  }
 
   function saveItem() {
     var name = $("itemName").value.trim().slice(0, 20);
     if (!name) { toast("请填写类目名称", true); return; }
     if (editingId) {
       var it = findItem(editingId);
-      if (it) { it.name = name; it.icon = pickedIcon; it.color = pickedColor; }
+      if (it) {
+        it.name = name; it.icon = pickedIcon; it.color = pickedColor; it.mode = pickedMode;
+      }
     } else {
       state.items.push({
         id: uid(), name: name, icon: pickedIcon, color: pickedColor,
-        createdAt: Date.now(), checkins: {}
+        mode: pickedMode, createdAt: Date.now(), checkins: {}, absent: {}
       });
     }
     $("itemModal").classList.remove("open");
@@ -883,21 +1053,35 @@
     pickedColor = b.dataset.color;
     renderColorRow();
   });
+  $("modeRow").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-mode]");
+    if (!b) return;
+    pickedMode = b.dataset.mode;
+    renderModeRow();
+  });
 
-  $("cardGrid").addEventListener("click", function (e) {
+  // 顶部打卡入口：仅切换今天
+  quickGrid.addEventListener("click", function (e) {
+    var entry = e.target.closest(".quick-entry");
+    if (!entry) return;
+    var item = findItem(entry.dataset.id);
+    if (!item) return;
+    var btn = e.target.closest("[data-action]");
+    if (!btn) return;
+    if (btn.dataset.action === "toggle-today") toggleToday(item);
+  });
+
+  // 统计卡片：编辑 / 删除（热力格不再触发打卡）
+  grid.addEventListener("click", function (e) {
     var card = e.target.closest(".card");
     if (!card) return;
-    var id = card.dataset.id;
-    var item = findItem(id);
+    var item = findItem(card.dataset.id);
     if (!item) return;
-    var cell = e.target.closest(".cell");
-    if (cell && !cell.dataset.future) { toggleCheckin(item, cell.dataset.key); return; }
     var actionBtn = e.target.closest("[data-action]");
     if (!actionBtn) return;
     var act = actionBtn.dataset.action;
     if (act === "edit") openItemModal(item);
     else if (act === "delete") openDelete(item);
-    else if (act === "toggle-today") toggleCheckin(item, todayKey());
   });
 
   $("deleteCancel").addEventListener("click", function () { $("deleteModal").classList.remove("open"); });
