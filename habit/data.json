@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T00:10:19.114Z",
+  "updatedAt": "2026-12-15T14:22:33.092Z",
   "items": [
     {
       "id": "habit-mxkp3y74-tnnkl",
@@ -45,7 +45,8 @@
       "mode": "check",
       "createdAt": 1797097049732,
       "checkins": {
-        "2026-12-13": 1
+        "2026-12-13": 1,
+        "2026-12-15": 1
       },
       "absent": {}
     },
