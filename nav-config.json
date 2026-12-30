@@ -28,13 +28,6 @@
           "label": "视频流水线",
           "hint": "写稿 · 配音 · 配图 · 剪辑 · 封面",
           "url": "https://www.zhangyixuan.space/pages/studio/"
-        },
-        {
-          "id": "pl-12",
-          "code": "PL-12 / CONVERT",
-          "label": "图文转 Markdown",
-          "hint": "网页复制 · 保留图片 · 一键粘贴",
-          "url": "web2md/"
         }
       ]
     },
