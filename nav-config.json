@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-30",
   "groups": [
     {
       "id": "g-mwrzkyok-pif8k",
@@ -23,11 +23,11 @@
           "url": "https://www.zhangyixuan.space/ai_article_prompt_builder"
         },
         {
-          "id": "pl-10",
-          "code": "PL-10 / EDITOR",
-          "label": "公众号排版",
-          "hint": "Markdown 写稿 · 主题预览 · 一键复制",
-          "url": "md/"
+          "id": "pl-14",
+          "code": "PL-14 / STUDIO",
+          "label": "视频流水线",
+          "hint": "写稿 · 配音 · 配图 · 剪辑 · 封面",
+          "url": "https://www.zhangyixuan.space/pages/studio/"
         },
         {
           "id": "pl-12",
